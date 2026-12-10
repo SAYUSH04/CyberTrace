@@ -67,8 +67,12 @@ def _short_errors(exc: ValidationError) -> str:
     return "; ".join(f"{'.'.join(map(str, e['loc'])) or 'root'}: {e['msg']}" for e in exc.errors()[:10])
 
 
-def run_agent(llm: LLMClient, data: AgentInput) -> AgentRun:
-    prompt = build_prompt(data)
+def run_agent(llm: LLMClient, data: AgentInput, feedback: str | None = None) -> AgentRun:
+    """feedback: problems found in an earlier answer (e.g. by the evidence check), sent back to the model."""
+    base_prompt = build_prompt(data)
+    if feedback:
+        base_prompt += f"\n\nA check of your previous answer found these problems. Fix them:\n{feedback}"
+    prompt = base_prompt
     attempts: list[Attempt] = []
     for _ in range(MAX_ATTEMPTS):
         raw = llm.generate_json(SYSTEM_PROMPT, prompt, AgentResult)
@@ -78,7 +82,7 @@ def run_agent(llm: LLMClient, data: AgentInput) -> AgentRun:
             errors = _short_errors(exc)
             attempts.append(Attempt(raw_output=raw, error=errors))
             prompt = (
-                f"{build_prompt(data)}\n\nYour previous answer was invalid: {errors}\n"
+                f"{base_prompt}\n\nYour previous answer was invalid: {errors}\n"
                 "Answer again with valid JSON in the required schema."
             )
             continue

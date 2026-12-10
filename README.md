@@ -3,8 +3,8 @@
 Agentic AI system for cybersecurity incident investigation and response, with human approval before any action.
 Final-year B.Tech project, MES College of Engineering, Kuttippuram (2026-27).
 
-> **Status (Dec 2026):** building the one-agent MVP. Days 1-3 done: schemas, scenario A data, an API that stores alerts
-> and fetches related logs, and the single AI agent with its evidence checker (runs from a script; wired into the API on Day 4).
+> **Status (Dec 2026):** building the one-agent MVP. Days 1-4 done: the whole workflow runs through the API, from alert to
+> AI report, human approval, simulated action and post-action check. Next: the dashboard (Day 5).
 > Nothing below "Planned" is implemented yet. See [docs/status.md](docs/status.md).
 
 ## What the MVP does
@@ -85,14 +85,29 @@ From the `backend` folder, with the virtual environment active:
 uvicorn app.main:app --reload
 ```
 
-Open http://127.0.0.1:8000/docs to try every endpoint in the browser. Quick test: expand
-`POST /api/scenarios/{name}/submit`, click **Try it out**, enter `a_suspicious_login`, click **Execute**.
-You should get a case with status `RECEIVED` and 10 related event IDs.
+Open http://127.0.0.1:8000/docs to try every endpoint in the browser.
+
+**Full demo in /docs** (works with `LLM_PROVIDER=fake`, no key needed):
+
+1. `POST /api/scenarios/{name}/submit` with `a_suspicious_login`. The case comes back as `NEEDS_REVIEW` with the
+   agent's report, the threat-intel results and a passed evidence check. Copy its `case_id`.
+2. Click **Authorize** (top right) and log in with `REVIEWER_USERNAME` / `REVIEWER_PASSWORD` from `.env`.
+3. `POST /api/cases/{case_id}/decision` with:
+   ```json
+   {"decision": "approve", "reviewer": "reviewer", "reason": "Brute force from a known bad IP",
+    "action_type": "block_ip", "target": "203.0.113.10"}
+   ```
+   The case comes back `CLOSED`: policy allowed, block simulated, post-action check `effective`.
+4. `GET /api/cases/{case_id}/audit` shows every step and who did it.
+
+Try `"decision": "reject"` instead: the case closes and no action runs. Try a different target: refused with 409.
 
 | Method | Endpoint | What it does |
 | --- | --- | --- |
 | GET | `/api/health` | Server is up |
-| POST | `/api/alerts?scenario=a_suspicious_login` | Submit an alert: normalise, create a case, fetch related logs |
+| POST | `/api/alerts?scenario=a_suspicious_login` | Submit an alert: normalise, create a case, fetch related logs, run the agent (`&analyse=false` to stop before the agent) |
+| POST | `/api/cases/{case_id}/analyse` | Run the agent again on a `RECEIVED` or `FAILED` case |
+| POST | `/api/cases/{case_id}/decision` | Reviewer approves or rejects the exact proposed action (login required) |
 | GET | `/api/cases` | List cases (filter with `?status=NEEDS_REVIEW`) |
 | GET | `/api/cases/{case_id}` | One case in full |
 | GET | `/api/cases/{case_id}/events` | Related log events found for the case |
@@ -102,7 +117,21 @@ You should get a case with status `RECEIVED` and 10 related event IDs.
 
 The database is the file `cybertrace.db` at the repo root. Delete it to start fresh.
 
-## Run the agent (Day 3)
+## Case states
+
+```text
+RECEIVED -> ANALYSING -> NEEDS_REVIEW -> APPROVED -> ACTION_EXECUTED -> CLOSED
+                |              |              |               |
+                v              v              v               v
+              FAILED        REJECTED -> CLOSED  ESCALATED   ESCALATED
+         (retry: /analyse)            (policy refused   (action did not work)
+                                       or action failed)
+```
+
+Approval is refused (409) unless the case is `NEEDS_REVIEW`, the body names the exact proposed action and target,
+and the evidence check passed. Policy is checked again just before the simulated action runs.
+
+## Run the agent on its own (Day 3)
 
 From the `backend` folder:
 

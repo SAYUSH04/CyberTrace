@@ -9,6 +9,8 @@ from .agent_result import AgentResult
 from .alert import AlertIn
 from .common import StrictModel
 from .decision import Decision
+from .intel import IntelResult
+from .response import ActionResult, PolicyDecision, PostActionCheck
 
 
 class CaseStatus(str, Enum):
@@ -18,6 +20,7 @@ class CaseStatus(str, Enum):
     APPROVED = "APPROVED"  # human approved the exact action
     REJECTED = "REJECTED"  # human rejected: nothing is executed
     ACTION_EXECUTED = "ACTION_EXECUTED"  # simulated action ran
+    ESCALATED = "ESCALATED"  # the action did not work or failed: an analyst must take over
     CLOSED = "CLOSED"  # post-action check done, or rejected case closed
     FAILED = "FAILED"  # a stage failed; see the audit log
 
@@ -27,9 +30,10 @@ ALLOWED_TRANSITIONS: dict[CaseStatus, set[CaseStatus]] = {
     CaseStatus.RECEIVED: {CaseStatus.ANALYSING, CaseStatus.FAILED},
     CaseStatus.ANALYSING: {CaseStatus.NEEDS_REVIEW, CaseStatus.FAILED},
     CaseStatus.NEEDS_REVIEW: {CaseStatus.APPROVED, CaseStatus.REJECTED},
-    CaseStatus.APPROVED: {CaseStatus.ACTION_EXECUTED, CaseStatus.FAILED},
+    CaseStatus.APPROVED: {CaseStatus.ACTION_EXECUTED, CaseStatus.ESCALATED},
     CaseStatus.REJECTED: {CaseStatus.CLOSED},
-    CaseStatus.ACTION_EXECUTED: {CaseStatus.CLOSED, CaseStatus.FAILED},
+    CaseStatus.ACTION_EXECUTED: {CaseStatus.CLOSED, CaseStatus.ESCALATED},
+    CaseStatus.ESCALATED: set(),
     CaseStatus.CLOSED: set(),
     CaseStatus.FAILED: {CaseStatus.ANALYSING},  # allow a retry
 }
@@ -54,8 +58,14 @@ class Case(StrictModel):
     alert: AlertIn
     log_source: str = Field(description="Where related logs are searched; in the MVP a scenario folder name")
     related_event_ids: list[str] = Field(default_factory=list)
+    threat_intel: list[IntelResult] = Field(default_factory=list)
     agent_result: AgentResult | None = None
+    agent_model: str | None = None
     evidence_check: EvidenceCheck | None = None
     decision: Decision | None = None
+    policy: PolicyDecision | None = None
+    action_result: ActionResult | None = None
+    post_action_check: PostActionCheck | None = None
+    error: str | None = Field(default=None, description="Why the case FAILED, in plain words")
     created_at: datetime
     updated_at: datetime
