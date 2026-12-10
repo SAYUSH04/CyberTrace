@@ -1,0 +1,21 @@
+# Status tracker
+
+Only mark something **Done** when it is implemented and tested.
+
+## December MVP (one agent), Dec 11 to Dec 17
+
+| Day | Goal | Status |
+| --- | --- | --- |
+| 1 | Repo, schemas, scenario A data, Gemini check script | Done (Gemini call not yet run with a real key) |
+| 2 | FastAPI + SQLite: POST /api/alerts creates a case | Not started |
+| 3 | Single agent with structured output + event-ID check | Not started |
+| 4 | Pipeline to NEEDS_REVIEW, decision endpoint, simulated action, audit log | Not started |
+| 5 | Dashboard: case list, case detail, approve/reject | Not started |
+| 6 | Scenarios A, F (reject) and broken lookup pass | Not started |
+| 7 | README, demo script, rehearsal | Not started |
+
+## Change log
+
+| Date | Change |
+| --- | --- |
+| 2026-12-10 | Day 1: skeleton, schemas (alert, event, agent result, case, decision), scenario A, 21 tests passing |

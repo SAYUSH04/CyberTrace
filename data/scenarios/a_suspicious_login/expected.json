@@ -1,0 +1,16 @@
+{
+  "scenario": "A - suspicious authentication activity",
+  "note": "What a good answer looks like. Used by tests and later by the evaluation. Not a real finding.",
+  "must_cite_event_ids": ["E101", "E102", "E103", "E104", "E105", "E106"],
+  "should_mention_event_ids": ["E108"],
+  "must_not_cite_as_evidence": ["E107", "E110"],
+  "acceptable_severity": ["medium", "high"],
+  "compromise_claim_type": "inference",
+  "expected_unknowns_include": ["MFA result for E106"],
+  "acceptable_actions": [
+    {"action_type": "block_ip", "target": "203.0.113.10"},
+    {"action_type": "disable_account", "target": "user01"},
+    {"action_type": "escalate_to_analyst", "target": null}
+  ],
+  "post_action_expectation": "After block_ip on 203.0.113.10, E201 and E202 show denied connections, so the block is working."
+}

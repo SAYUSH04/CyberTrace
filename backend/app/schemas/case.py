@@ -1,0 +1,59 @@
+"""An investigation case and the states it moves through."""
+
+from datetime import datetime
+from enum import Enum
+
+from pydantic import Field
+
+from .agent_result import AgentResult
+from .alert import AlertIn
+from .common import StrictModel
+from .decision import Decision
+
+
+class CaseStatus(str, Enum):
+    RECEIVED = "RECEIVED"  # alert stored
+    ANALYSING = "ANALYSING"  # logs fetched, agent running
+    NEEDS_REVIEW = "NEEDS_REVIEW"  # report ready, waiting for a human
+    APPROVED = "APPROVED"  # human approved the exact action
+    REJECTED = "REJECTED"  # human rejected: nothing is executed
+    ACTION_EXECUTED = "ACTION_EXECUTED"  # simulated action ran
+    CLOSED = "CLOSED"  # post-action check done, or rejected case closed
+    FAILED = "FAILED"  # a stage failed; see the audit log
+
+
+# Which status may follow which. Anything else is a bug and is refused.
+ALLOWED_TRANSITIONS: dict[CaseStatus, set[CaseStatus]] = {
+    CaseStatus.RECEIVED: {CaseStatus.ANALYSING, CaseStatus.FAILED},
+    CaseStatus.ANALYSING: {CaseStatus.NEEDS_REVIEW, CaseStatus.FAILED},
+    CaseStatus.NEEDS_REVIEW: {CaseStatus.APPROVED, CaseStatus.REJECTED},
+    CaseStatus.APPROVED: {CaseStatus.ACTION_EXECUTED, CaseStatus.FAILED},
+    CaseStatus.REJECTED: {CaseStatus.CLOSED},
+    CaseStatus.ACTION_EXECUTED: {CaseStatus.CLOSED, CaseStatus.FAILED},
+    CaseStatus.CLOSED: set(),
+    CaseStatus.FAILED: {CaseStatus.ANALYSING},  # allow a retry
+}
+
+
+def can_transition(current: CaseStatus, new: CaseStatus) -> bool:
+    return new in ALLOWED_TRANSITIONS[current]
+
+
+class EvidenceCheck(StrictModel):
+    """Result of the deterministic check on the agent's cited event IDs."""
+
+    valid: bool
+    cited_event_ids: list[str]
+    missing_event_ids: list[str] = Field(default_factory=list, description="Cited but not found: possible hallucination")
+
+
+class Case(StrictModel):
+    case_id: str
+    status: CaseStatus
+    alert: AlertIn
+    related_event_ids: list[str] = Field(default_factory=list)
+    agent_result: AgentResult | None = None
+    evidence_check: EvidenceCheck | None = None
+    decision: Decision | None = None
+    created_at: datetime
+    updated_at: datetime

@@ -1,0 +1,16 @@
+{
+  "alert_id": "SIEM-A-0001",
+  "source": "simulated_siem",
+  "rule_name": "Multiple failed logins followed by success",
+  "description": "5 failed logins for user01 on workstation-01 from 203.0.113.10 within 5 minutes, followed by a successful login from the same IP.",
+  "timestamp": "2026-12-01T02:15:30Z",
+  "severity": "medium",
+  "user": "user01",
+  "host": "workstation-01",
+  "source_ip": "203.0.113.10",
+  "raw": {
+    "rule_id": "AUTH-BRUTE-001",
+    "threshold": "5 failures / 5 min then success",
+    "matched_events": ["E101", "E102", "E103", "E104", "E105", "E106"]
+  }
+}

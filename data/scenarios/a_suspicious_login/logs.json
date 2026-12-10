@@ -1,0 +1,193 @@
+[
+  {
+    "event_id": "E090",
+    "timestamp": "2026-11-30T09:02:11Z",
+    "source": "authentication_log",
+    "event_type": "successful_login",
+    "outcome": "success",
+    "principal": "user01",
+    "asset_id": "workstation-01",
+    "source_ip": "10.0.0.12",
+    "message": "Usual morning login from office network",
+    "raw": {
+      "win_event_id": 4624,
+      "logon_type": 2
+    }
+  },
+  {
+    "event_id": "E091",
+    "timestamp": "2026-11-30T18:30:40Z",
+    "source": "authentication_log",
+    "event_type": "logoff",
+    "outcome": "success",
+    "principal": "user01",
+    "asset_id": "workstation-01",
+    "source_ip": "10.0.0.12",
+    "raw": {
+      "win_event_id": 4634
+    }
+  },
+  {
+    "event_id": "E101",
+    "timestamp": "2026-12-01T02:10:05Z",
+    "source": "authentication_log",
+    "event_type": "failed_login",
+    "outcome": "failure",
+    "principal": "user01",
+    "asset_id": "workstation-01",
+    "source_ip": "203.0.113.10",
+    "message": "An account failed to log on: bad password",
+    "severity_original": "low",
+    "raw": {
+      "win_event_id": 4625,
+      "logon_type": 10,
+      "failure_reason": "0xC000006A"
+    }
+  },
+  {
+    "event_id": "E102",
+    "timestamp": "2026-12-01T02:11:02Z",
+    "source": "authentication_log",
+    "event_type": "failed_login",
+    "outcome": "failure",
+    "principal": "user01",
+    "asset_id": "workstation-01",
+    "source_ip": "203.0.113.10",
+    "message": "An account failed to log on: bad password",
+    "severity_original": "low",
+    "raw": {
+      "win_event_id": 4625,
+      "logon_type": 10,
+      "failure_reason": "0xC000006A"
+    }
+  },
+  {
+    "event_id": "E103",
+    "timestamp": "2026-12-01T02:12:14Z",
+    "source": "authentication_log",
+    "event_type": "failed_login",
+    "outcome": "failure",
+    "principal": "user01",
+    "asset_id": "workstation-01",
+    "source_ip": "203.0.113.10",
+    "message": "An account failed to log on: bad password",
+    "severity_original": "low",
+    "raw": {
+      "win_event_id": 4625,
+      "logon_type": 10,
+      "failure_reason": "0xC000006A"
+    }
+  },
+  {
+    "event_id": "E104",
+    "timestamp": "2026-12-01T02:13:09Z",
+    "source": "authentication_log",
+    "event_type": "failed_login",
+    "outcome": "failure",
+    "principal": "user01",
+    "asset_id": "workstation-01",
+    "source_ip": "203.0.113.10",
+    "message": "An account failed to log on: bad password",
+    "severity_original": "low",
+    "raw": {
+      "win_event_id": 4625,
+      "logon_type": 10,
+      "failure_reason": "0xC000006A"
+    }
+  },
+  {
+    "event_id": "E105",
+    "timestamp": "2026-12-01T02:14:21Z",
+    "source": "authentication_log",
+    "event_type": "failed_login",
+    "outcome": "failure",
+    "principal": "user01",
+    "asset_id": "workstation-01",
+    "source_ip": "203.0.113.10",
+    "message": "An account failed to log on: bad password",
+    "severity_original": "low",
+    "raw": {
+      "win_event_id": 4625,
+      "logon_type": 10,
+      "failure_reason": "0xC000006A"
+    }
+  },
+  {
+    "event_id": "E106",
+    "timestamp": "2026-12-01T02:15:12Z",
+    "source": "authentication_log",
+    "event_type": "successful_login",
+    "outcome": "success",
+    "principal": "user01",
+    "asset_id": "workstation-01",
+    "source_ip": "203.0.113.10",
+    "message": "Remote interactive logon",
+    "severity_original": "info",
+    "raw": {
+      "win_event_id": 4624,
+      "logon_type": 10,
+      "mfa": null
+    }
+  },
+  {
+    "event_id": "E107",
+    "timestamp": "2026-12-01T02:15:40Z",
+    "source": "authentication_log",
+    "event_type": "successful_login",
+    "outcome": "success",
+    "principal": "user02",
+    "asset_id": "fileserver-01",
+    "source_ip": "10.0.0.25",
+    "message": "Scheduled backup service logon",
+    "raw": {
+      "win_event_id": 4624,
+      "logon_type": 5
+    }
+  },
+  {
+    "event_id": "E108",
+    "timestamp": "2026-12-01T02:19:55Z",
+    "source": "endpoint_log",
+    "event_type": "process_start",
+    "outcome": "success",
+    "principal": "user01",
+    "asset_id": "workstation-01",
+    "process": "powershell.exe",
+    "message": "powershell.exe -NoProfile -Command Get-LocalUser",
+    "severity_original": "medium",
+    "raw": {
+      "sysmon_event_id": 1,
+      "parent": "explorer.exe"
+    }
+  },
+  {
+    "event_id": "E109",
+    "timestamp": "2026-12-01T02:21:30Z",
+    "source": "firewall_log",
+    "event_type": "outbound_connection",
+    "outcome": "success",
+    "principal": "user01",
+    "asset_id": "workstation-01",
+    "source_ip": "10.0.0.12",
+    "destination": "198.51.100.77:443",
+    "message": "Outbound HTTPS from workstation-01",
+    "raw": {
+      "action": "allow",
+      "bytes_out": 48213
+    }
+  },
+  {
+    "event_id": "E110",
+    "timestamp": "2026-12-01T02:22:03Z",
+    "source": "endpoint_log",
+    "event_type": "process_start",
+    "outcome": "success",
+    "principal": "user03",
+    "asset_id": "laptop-07",
+    "process": "chrome.exe",
+    "message": "Unrelated browser start on another host",
+    "raw": {
+      "sysmon_event_id": 1
+    }
+  }
+]

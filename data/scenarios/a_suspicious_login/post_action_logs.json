@@ -1,0 +1,44 @@
+[
+  {
+    "event_id": "E201",
+    "timestamp": "2026-12-01T02:41:10Z",
+    "source": "firewall_log",
+    "event_type": "inbound_connection",
+    "outcome": "failure",
+    "asset_id": "workstation-01",
+    "source_ip": "203.0.113.10",
+    "destination": "workstation-01:3389",
+    "message": "Blocked by rule CT-BLOCK-203.0.113.10",
+    "raw": {
+      "action": "deny"
+    }
+  },
+  {
+    "event_id": "E202",
+    "timestamp": "2026-12-01T02:44:52Z",
+    "source": "firewall_log",
+    "event_type": "inbound_connection",
+    "outcome": "failure",
+    "asset_id": "workstation-01",
+    "source_ip": "203.0.113.10",
+    "destination": "workstation-01:3389",
+    "message": "Blocked by rule CT-BLOCK-203.0.113.10",
+    "raw": {
+      "action": "deny"
+    }
+  },
+  {
+    "event_id": "E203",
+    "timestamp": "2026-12-01T03:05:00Z",
+    "source": "authentication_log",
+    "event_type": "logoff",
+    "outcome": "success",
+    "principal": "user01",
+    "asset_id": "workstation-01",
+    "source_ip": "203.0.113.10",
+    "message": "Remote session ended",
+    "raw": {
+      "win_event_id": 4634
+    }
+  }
+]
