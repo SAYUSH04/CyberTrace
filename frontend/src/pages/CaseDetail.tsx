@@ -1,0 +1,197 @@
+import { useEffect, useState } from 'react'
+import { api } from '../api'
+import { ApprovalPanel } from '../components/ApprovalPanel'
+import { SeverityBadge, StatusBadge, Tag } from '../components/Badge'
+import { ACTION_LABELS, formatTime } from '../format'
+import type { AuditEntry, Case, NormalisedEvent } from '../types'
+
+const CLAIM_TONE = { observation: 'info', inference: 'warn', recommendation: 'neutral' } as const
+const INTEL_TONE = { found: 'bad', not_found: 'neutral', error: 'warn' } as const
+const CHECK_TONE = { effective: 'good', not_effective: 'bad', inconclusive: 'warn', not_applicable: 'neutral' } as const
+
+function Ids({ ids, highlight }: { ids: string[]; highlight: (id: string) => void }) {
+  return <>{ids.map(id => <button key={id} className="id" onClick={() => highlight(id)}>{id}</button>)}</>
+}
+
+export function CaseDetail({ id, back }: { id: string; back: () => void }) {
+  const [c, setCase] = useState<Case | null>(null)
+  const [events, setEvents] = useState<NormalisedEvent[]>([])
+  const [audit, setAudit] = useState<AuditEntry[]>([])
+  const [error, setError] = useState<string | null>(null)
+  const [focus, setFocus] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  async function load(updated?: Case) {
+    try {
+      const [fresh, ev, au] = await Promise.all([updated ?? api.getCase(id), api.getEvents(id), api.getAudit(id)])
+      setCase(fresh); setEvents(ev); setAudit(au); setError(null)
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
+
+  useEffect(() => { load() }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  function highlight(eventId: string) {
+    setFocus(eventId)
+    document.getElementById(`ev-${eventId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }
+
+  async function reanalyse() {
+    setBusy(true)
+    try { await load(await api.analyse(id)) } catch (e) { setError((e as Error).message) } finally { setBusy(false) }
+  }
+
+  if (error && !c) return <p className="alert bad">{error}</p>
+  if (!c) return <p className="muted">Loading case...</p>
+  const r = c.agent_result
+
+  return (
+    <>
+      <button className="secondary" onClick={back}>&larr; All cases</button>
+      <section className="card">
+        <div className="title-row">
+          <h1>{c.case_id}</h1>
+          <StatusBadge status={c.status} />
+          {r && <SeverityBadge severity={r.severity} />}
+        </div>
+        <p><strong>{c.alert.rule_name}</strong> &middot; {c.alert.description}</p>
+        <p className="muted">
+          Alert {c.alert.alert_id} from {c.alert.source} at {formatTime(c.alert.timestamp)} &middot; logs: {c.log_source}
+          {c.agent_model && <> &middot; model: {c.agent_model}</>}
+        </p>
+        {error && <p className="alert bad">{error}</p>}
+        {c.error && <p className="alert bad">Failed: {c.error}</p>}
+        {(c.status === 'FAILED' || c.status === 'RECEIVED') && (
+          <button onClick={reanalyse} disabled={busy}>{busy ? 'Investigating...' : 'Run the agent again'}</button>
+        )}
+      </section>
+
+      {c.status === 'NEEDS_REVIEW' && r && <ApprovalPanel c={c} onDone={updated => load(updated)} />}
+
+      {c.decision && (
+        <section className="card outcome">
+          <h2>Outcome</h2>
+          <ul className="plain">
+            <li><Tag tone={c.decision.decision === 'approve' ? 'good' : 'neutral'}>{c.decision.decision}d</Tag> by <strong>{c.decision.reviewer}</strong> at {formatTime(c.decision.decided_at)}: {c.decision.reason}</li>
+            {c.policy && <li><Tag tone={c.policy.allowed ? 'good' : 'bad'}>policy {c.policy.allowed ? 'allowed' : 'refused'}</Tag> {c.policy.reason}</li>}
+            {c.action_result && <li><Tag tone={c.action_result.status === 'succeeded' ? 'good' : 'bad'}>action {c.action_result.status}</Tag> {c.action_result.detail}</li>}
+            {c.post_action_check && (
+              <li><Tag tone={CHECK_TONE[c.post_action_check.outcome]}>{c.post_action_check.outcome.replace('_', ' ')}</Tag> {c.post_action_check.explanation}
+                {' '}<Ids ids={c.post_action_check.evidence_event_ids} highlight={highlight} /></li>
+            )}
+          </ul>
+        </section>
+      )}
+
+      {r && (
+        <>
+          <section className="card">
+            <h2>Summary</h2>
+            <p>{r.summary}</p>
+            <div className="grid2">
+              <div>
+                <h3>Confidence: {r.confidence}</h3>
+                <p>{r.confidence_reason}</p>
+              </div>
+              <div>
+                <h3>Proposed action</h3>
+                <p><strong>{ACTION_LABELS[r.proposed_action.action_type]}</strong>{r.proposed_action.target && <> on <code>{r.proposed_action.target}</code></>}
+                  {' '}<Tag tone={r.proposed_action.reversible ? 'good' : 'warn'}>{r.proposed_action.reversible ? 'reversible' : 'not reversible'}</Tag></p>
+                <p><em>Why:</em> {r.proposed_action.reason}</p>
+                <p><em>Benefit:</em> {r.proposed_action.expected_benefit}</p>
+                <p><em>Possible impact:</em> {r.proposed_action.possible_impact}</p>
+              </div>
+            </div>
+          </section>
+
+          <section className="card">
+            <h2>Evidence check {c.evidence_check && <Tag tone={c.evidence_check.valid ? 'good' : 'bad'}>{c.evidence_check.valid ? 'passed' : 'failed'}</Tag>}</h2>
+            <p className="muted">Plain code checked that every cited ID exists, timeline times match the logs, and the action target appears in the evidence.</p>
+            {c.evidence_check?.problems.map(p => <p key={p} className="alert bad">{p}</p>)}
+          </section>
+
+          <section className="card">
+            <h2>Claims</h2>
+            <table>
+              <thead><tr><th>#</th><th>Type</th><th>Claim</th><th>Supported by</th><th>Contradicted by</th></tr></thead>
+              <tbody>
+                {r.claims.map(cl => (
+                  <tr key={cl.claim_id}>
+                    <td>{cl.claim_id}</td>
+                    <td><Tag tone={CLAIM_TONE[cl.claim_type]}>{cl.claim_type}</Tag></td>
+                    <td>{cl.statement}</td>
+                    <td><Ids ids={cl.evidence_event_ids} highlight={highlight} /></td>
+                    <td><Ids ids={cl.contradicting_event_ids} highlight={highlight} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+
+          <div className="grid2">
+            <section className="card">
+              <h2>Timeline</h2>
+              <ol className="timeline">
+                {r.timeline.map(t => (
+                  <li key={t.event_id + t.timestamp}>
+                    <span className="muted">{formatTime(t.timestamp)}</span> <Ids ids={[t.event_id]} highlight={highlight} /> {t.description}
+                  </li>
+                ))}
+              </ol>
+            </section>
+            <section className="card">
+              <h2>Still unknown</h2>
+              {r.unknowns.length ? <ul>{r.unknowns.map(u => <li key={u}>{u}</li>)}</ul> : <p className="muted">Nothing listed.</p>}
+              <h2>Threat intel</h2>
+              <ul className="plain">
+                {c.threat_intel.map(t => (
+                  <li key={t.intel_id} id={`ev-${t.intel_id}`} className={focus === t.intel_id ? 'focus' : ''}>
+                    <code>{t.intel_id}</code> <code>{t.indicator}</code> <Tag tone={INTEL_TONE[t.status]}>{t.status === 'error' ? 'lookup failed' : t.status.replace('_', ' ')}</Tag>{' '}
+                    {t.status === 'found' && <>score {t.abuse_confidence_score}/100, {t.total_reports} reports, {t.usage_type}</>}
+                    {t.status === 'error' && <>{t.error}: reputation unknown, not clean</>}
+                  </li>
+                ))}
+                {c.threat_intel.length === 0 && <li className="muted">No external IPs looked up.</li>}
+              </ul>
+            </section>
+          </div>
+        </>
+      )}
+
+      <section className="card">
+        <h2>Related log events ({events.length})</h2>
+        <table className="events">
+          <thead><tr><th>ID</th><th>Time (UTC)</th><th>Source</th><th>Type</th><th>Outcome</th><th>User</th><th>Host</th><th>Source IP</th><th>Details</th></tr></thead>
+          <tbody>
+            {events.map(e => (
+              <tr key={e.event_id} id={`ev-${e.event_id}`} className={focus === e.event_id ? 'focus' : ''}>
+                <td><code>{e.event_id}</code></td>
+                <td>{formatTime(e.timestamp)}</td>
+                <td>{e.source}</td>
+                <td>{e.event_type}</td>
+                <td>{e.outcome}</td>
+                <td>{e.principal ?? '-'}</td>
+                <td>{e.asset_id ?? '-'}</td>
+                <td><code>{e.source_ip ?? '-'}</code></td>
+                <td>{[e.process, e.destination && `to ${e.destination}`, e.message].filter(Boolean).join(' · ')}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+
+      <section className="card">
+        <h2>Audit log</h2>
+        <table>
+          <thead><tr><th>Time (UTC)</th><th>Stage</th><th>Actor</th><th>What happened</th></tr></thead>
+          <tbody>
+            {audit.map((a, i) => (
+              <tr key={i}><td>{formatTime(a.timestamp)}</td><td>{a.stage}</td><td>{a.actor}</td><td>{a.message}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+    </>
+  )
+}

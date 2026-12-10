@@ -3,8 +3,8 @@
 Agentic AI system for cybersecurity incident investigation and response, with human approval before any action.
 Final-year B.Tech project, MES College of Engineering, Kuttippuram (2026-27).
 
-> **Status (Dec 2026):** building the one-agent MVP. Days 1-4 done: the whole workflow runs through the API, from alert to
-> AI report, human approval, simulated action and post-action check. Next: the dashboard (Day 5).
+> **Status (Dec 2026):** building the one-agent MVP. Days 1-5 done: the whole workflow runs from alert to AI report, human
+> approval in the dashboard, simulated action and post-action check. Next: testing more scenarios (Day 6).
 > Nothing below "Planned" is implemented yet. See [docs/status.md](docs/status.md).
 
 ## What the MVP does
@@ -34,7 +34,7 @@ five (triage, investigation, correlation, verifier, reporting) to reduce halluci
 | `backend/app/response/` | Simulated actions and post-action check (Day 4) |
 | `backend/app/audit/` | Append-only audit log (Day 4) |
 | `backend/tests/` | pytest tests |
-| `frontend/` | React dashboard (Day 5) |
+| `frontend/` | React dashboard: case list, case detail, approve / reject |
 | `data/scenarios/` | Synthetic incidents: alert, logs, expected answer |
 | `evaluation/` | Baseline and metrics (Phase 6) |
 | `docs/` | Status tracker and design notes |
@@ -144,6 +144,21 @@ python scripts/run_agent.py --show-prompt   # also print exactly what the agent 
 The script fetches scenario A's related logs, looks up external IPs in the threat-intel stub, runs the agent,
 and then runs the evidence check. Expected last line: `Evidence check: PASSED`. If Gemini invents an event ID,
 gets a timestamp wrong or targets something not in the evidence, the check says `FAILED` and lists why.
+
+## Run the dashboard (Day 5)
+
+With the backend running in one terminal, open a second terminal:
+
+```bash
+cd frontend
+npm install     # first time only
+npm run dev
+```
+
+Open http://localhost:5173, click **Submit scenario alert**, then on the case page enter the reviewer login from
+`.env`, write a reason and click **Approve block ip** or **Reject**. See [frontend/README.md](frontend/README.md).
+
+![Case detail](docs/screenshots/case-detail.png)
 
 ## Rules for the team
 

@@ -1,0 +1,47 @@
+// All calls to the backend. Paths start with /api; Vite forwards them in development.
+import type { AuditEntry, Case, CaseSummary, DecisionIn, NormalisedEvent } from './types'
+
+export class ApiError extends Error {
+  status: number
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+  }
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  let response: Response
+  try {
+    response = await fetch(path, init)
+  } catch {
+    throw new ApiError(0, 'Cannot reach the backend. Is uvicorn running on port 8000?')
+  }
+  if (!response.ok) {
+    let detail = response.statusText
+    try {
+      const body = await response.json()
+      detail = typeof body.detail === 'string' ? body.detail : JSON.stringify(body.detail)
+    } catch { /* not JSON */ }
+    throw new ApiError(response.status, detail)
+  }
+  return response.json() as Promise<T>
+}
+
+export const api = {
+  listCases: () => request<CaseSummary[]>('/api/cases'),
+  getCase: (id: string) => request<Case>(`/api/cases/${id}`),
+  getEvents: (id: string) => request<NormalisedEvent[]>(`/api/cases/${id}/events`),
+  getAudit: (id: string) => request<AuditEntry[]>(`/api/cases/${id}/audit`),
+  listScenarios: () => request<string[]>('/api/scenarios'),
+  submitScenario: (name: string) => request<Case>(`/api/scenarios/${name}/submit`, { method: 'POST' }),
+  analyse: (id: string) => request<Case>(`/api/cases/${id}/analyse`, { method: 'POST' }),
+  decide: (id: string, body: DecisionIn, username: string, password: string) =>
+    request<Case>(`/api/cases/${id}/decision`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Basic ' + btoa(`${username}:${password}`),
+      },
+      body: JSON.stringify(body),
+    }),
+}

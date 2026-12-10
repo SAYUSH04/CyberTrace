@@ -10,7 +10,7 @@ Only mark something **Done** when it is implemented and tested.
 | 2 | FastAPI + SQLite: POST /api/alerts creates a case | Done |
 | 3 | Single agent with structured output + event-ID check | Done with the fake LLM; real Gemini run not yet tested |
 | 4 | Pipeline to NEEDS_REVIEW, decision endpoint, simulated action, audit log | Done with the fake LLM |
-| 5 | Dashboard: case list, case detail, approve/reject | Not started |
+| 5 | Dashboard: case list, case detail, approve/reject | Done |
 | 6 | Scenarios A, F (reject) and broken lookup pass | Not started |
 | 7 | README, demo script, rehearsal | Not started |
 
@@ -18,6 +18,7 @@ Only mark something **Done** when it is implemented and tested.
 
 | Date | Change |
 | --- | --- |
+| 2026-12-10 | Day 5: React + Vite + TypeScript dashboard with case list, case detail (report, evidence check, claims, timeline, intel, events, audit) and approve/reject panel; screenshots in docs/screenshots |
 | 2026-12-10 | Day 4: analysis pipeline (intel, agent, evidence check with one feedback retry), reviewer login, decision endpoint bound to exact action and target, policy check, simulated actions, post-action check, ESCALATED state, 79 tests passing |
 | 2026-12-10 | Day 3: LLM interface (Gemini + fake), threat-intel stub with found / not found / error, single agent with one retry on invalid JSON, evidence checker (IDs, timeline times, action target), run_agent.py, 53 tests passing |
 | 2026-12-10 | Day 2: FastAPI app, SQLite tables (cases, case_events, audit_log), alert normalisation, scenario log search with ok/empty/error results, 8 endpoints, 35 tests passing |
