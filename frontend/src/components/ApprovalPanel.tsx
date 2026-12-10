@@ -1,0 +1,67 @@
+import { useState } from 'react'
+import { api, ApiError } from '../api'
+import { ACTION_LABELS } from '../format'
+import type { Case } from '../types'
+
+// Login is kept only for this browser tab.
+const KEY = 'cybertrace.reviewer'
+
+export function ApprovalPanel({ c, onDone }: { c: Case; onDone: (updated: Case) => void }) {
+  const saved = JSON.parse(sessionStorage.getItem(KEY) ?? '{"username":"","password":""}')
+  const [username, setUsername] = useState<string>(saved.username)
+  const [password, setPassword] = useState<string>(saved.password)
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const action = c.agent_result!.proposed_action
+  const evidenceOk = c.evidence_check?.valid === true
+
+  async function decide(decision: 'approve' | 'reject') {
+    setError(null)
+    if (!username || !password) return setError('Enter the reviewer username and password.')
+    if (!reason.trim()) return setError('Write a reason for your decision; it goes into the audit log.')
+    setBusy(true)
+    try {
+      const updated = await api.decide(c.case_id, {
+        decision, reviewer: username, reason: reason.trim(),
+        action_type: action.action_type, target: action.target, // the exact proposed action
+      }, username, password)
+      sessionStorage.setItem(KEY, JSON.stringify({ username, password }))
+      onDone(updated)
+    } catch (e) {
+      setError(e instanceof ApiError && e.status === 401 ? 'Wrong reviewer username or password.' : String((e as Error).message))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="card approval">
+      <h2>Your decision</h2>
+      <p>
+        The agent proposes <strong>{ACTION_LABELS[action.action_type]}</strong>
+        {action.target && <> on <code>{action.target}</code></>}. Approving runs a <em>simulated</em> action
+        and then checks whether it worked. Rejecting closes the case and runs nothing.
+      </p>
+      {!evidenceOk && (
+        <p className="alert bad">The evidence check failed, so this report cannot be approved. Reject it, or ask for a re-analysis.</p>
+      )}
+      <div className="form-row">
+        <label>Reviewer<input value={username} onChange={e => setUsername(e.target.value)} autoComplete="username" /></label>
+        <label>Password<input type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" /></label>
+      </div>
+      <label className="full">Reason
+        <textarea rows={2} value={reason} onChange={e => setReason(e.target.value)}
+          placeholder="e.g. Brute force from a known bad IP; user did not log in at 02:15" />
+      </label>
+      {error && <p className="alert bad">{error}</p>}
+      <div className="buttons">
+        <button className="approve" disabled={busy || !evidenceOk} onClick={() => decide('approve')}>
+          Approve {ACTION_LABELS[action.action_type].toLowerCase()}
+        </button>
+        <button className="reject" disabled={busy} onClick={() => decide('reject')}>Reject</button>
+      </div>
+    </section>
+  )
+}

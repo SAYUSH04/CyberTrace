@@ -1,0 +1,85 @@
+// Mirrors backend/app/schemas/. Keep in step when a schema changes.
+
+export type CaseStatus =
+  | 'RECEIVED' | 'ANALYSING' | 'NEEDS_REVIEW' | 'APPROVED' | 'REJECTED'
+  | 'ACTION_EXECUTED' | 'ESCALATED' | 'CLOSED' | 'FAILED'
+
+export type Severity = 'info' | 'low' | 'medium' | 'high' | 'critical' | 'unknown'
+export type ActionType = 'block_ip' | 'disable_account' | 'isolate_host' | 'escalate_to_analyst' | 'no_action'
+
+export interface Entities {
+  users: string[]; hosts: string[]; ips: string[]; domains: string[]; processes: string[]
+}
+
+export interface Alert {
+  alert_id: string; source: string; rule_name: string; description: string; timestamp: string
+  severity: Severity; user: string | null; host: string | null; source_ip: string | null
+  raw: Record<string, unknown>
+}
+
+export interface NormalisedEvent {
+  event_id: string; timestamp: string; source: string; event_type: string
+  outcome: 'success' | 'failure' | 'unknown'
+  principal: string | null; asset_id: string | null; source_ip: string | null
+  destination: string | null; process: string | null; message: string | null
+}
+
+export interface Claim {
+  claim_id: string; statement: string; claim_type: 'observation' | 'inference' | 'recommendation'
+  evidence_event_ids: string[]; contradicting_event_ids: string[]
+}
+
+export interface ProposedAction {
+  action_type: ActionType; target: string | null; reason: string
+  expected_benefit: string; possible_impact: string; reversible: boolean
+}
+
+export interface AgentResult {
+  alert_category: string; severity: Severity; confidence: 'low' | 'medium' | 'high'
+  confidence_reason: string; summary: string; affected_entities: Entities
+  timeline: { timestamp: string; event_id: string; description: string }[]
+  claims: Claim[]; unknowns: string[]; proposed_action: ProposedAction
+}
+
+export interface IntelResult {
+  intel_id: string; indicator: string; status: 'found' | 'not_found' | 'error'; source: string
+  abuse_confidence_score: number | null; total_reports: number | null
+  country: string | null; usage_type: string | null; error: string | null; retrieved_at: string
+}
+
+export interface EvidenceCheck {
+  valid: boolean; cited_event_ids: string[]; missing_event_ids: string[]; problems: string[]
+}
+
+export interface Decision {
+  decision: 'approve' | 'reject'; reviewer: string; reason: string
+  action_type: ActionType; target: string | null; case_id: string; decided_at: string
+}
+
+export interface Case {
+  case_id: string; status: CaseStatus; alert: Alert; log_source: string
+  related_event_ids: string[]; threat_intel: IntelResult[]
+  agent_result: AgentResult | null; agent_model: string | null
+  evidence_check: EvidenceCheck | null; decision: Decision | null
+  policy: { allowed: boolean; reason: string } | null
+  action_result: { action_type: ActionType; target: string | null; status: 'succeeded' | 'failed'
+    simulated: boolean; detail: string; executed_at: string } | null
+  post_action_check: { outcome: 'effective' | 'not_effective' | 'inconclusive' | 'not_applicable'
+    explanation: string; evidence_event_ids: string[]; checked_at: string } | null
+  error: string | null; created_at: string; updated_at: string
+}
+
+export interface CaseSummary {
+  case_id: string; status: CaseStatus; rule_name: string; severity: Severity
+  user: string | null; host: string | null; source_ip: string | null
+  related_events: number; created_at: string
+}
+
+export interface AuditEntry {
+  timestamp: string; stage: string; actor: string; message: string; data: Record<string, unknown>
+}
+
+export interface DecisionIn {
+  decision: 'approve' | 'reject'; reviewer: string; reason: string
+  action_type: ActionType; target: string | null
+}
