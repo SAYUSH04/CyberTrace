@@ -3,7 +3,8 @@
 Agentic AI system for cybersecurity incident investigation and response, with human approval before any action.
 Final-year B.Tech project, MES College of Engineering, Kuttippuram (2026-27).
 
-> **Status (Dec 2026):** building the one-agent MVP. Day 1 done: project skeleton, schemas, scenario A data, tests.
+> **Status (Dec 2026):** building the one-agent MVP. Days 1-2 done: schemas, scenario A data, and an API that stores alerts,
+> creates cases and fetches related logs.
 > Nothing below "Planned" is implemented yet. See [docs/status.md](docs/status.md).
 
 ## What the MVP does
@@ -68,12 +69,38 @@ Run these from the `backend` folder:
 
 ```bash
 cd backend
-pytest                          # expected: all tests pass
+pytest                              # expected: all tests pass
+ruff check .                        # expected: All checks passed!
 python scripts/check_scenarios.py   # expected: OK    a_suspicious_login: 12 events, 3 post-action events
 python scripts/check_gemini.py      # expected: OK  model=... and a small JSON answer
 ```
 
 If `check_gemini.py` says the model is not found, set `GEMINI_MODEL` in `.env` to a model listed in Google AI Studio.
+
+## Run the API
+
+From the `backend` folder, with the virtual environment active:
+
+```bash
+uvicorn app.main:app --reload
+```
+
+Open http://127.0.0.1:8000/docs to try every endpoint in the browser. Quick test: expand
+`POST /api/scenarios/{name}/submit`, click **Try it out**, enter `a_suspicious_login`, click **Execute**.
+You should get a case with status `RECEIVED` and 10 related event IDs.
+
+| Method | Endpoint | What it does |
+| --- | --- | --- |
+| GET | `/api/health` | Server is up |
+| POST | `/api/alerts?scenario=a_suspicious_login` | Submit an alert: normalise, create a case, fetch related logs |
+| GET | `/api/cases` | List cases (filter with `?status=NEEDS_REVIEW`) |
+| GET | `/api/cases/{case_id}` | One case in full |
+| GET | `/api/cases/{case_id}/events` | Related log events found for the case |
+| GET | `/api/cases/{case_id}/audit` | Every recorded step for the case |
+| GET | `/api/scenarios` | Available synthetic scenarios |
+| POST | `/api/scenarios/{name}/submit` | Demo shortcut: submit that scenario's alert |
+
+The database is the file `cybertrace.db` at the repo root. Delete it to start fresh.
 
 ## Rules for the team
 

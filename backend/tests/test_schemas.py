@@ -1,6 +1,6 @@
 """Rules the schemas must enforce. Run with:  pytest  (from the backend folder)."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 from pydantic import ValidationError
@@ -87,7 +87,7 @@ def test_timestamp_without_timezone_is_rejected():
 
 def test_event_id_format():
     with pytest.raises(ValidationError):
-        NormalisedEvent(event_id="101", timestamp=datetime.now(timezone.utc), source="s", event_type="t")
+        NormalisedEvent(event_id="101", timestamp=datetime.now(UTC), source="s", event_type="t")
 
 
 def test_decision_must_match_exact_action_and_target():

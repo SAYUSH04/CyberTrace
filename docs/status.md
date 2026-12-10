@@ -7,7 +7,7 @@ Only mark something **Done** when it is implemented and tested.
 | Day | Goal | Status |
 | --- | --- | --- |
 | 1 | Repo, schemas, scenario A data, Gemini check script | Done (Gemini call not yet run with a real key) |
-| 2 | FastAPI + SQLite: POST /api/alerts creates a case | Not started |
+| 2 | FastAPI + SQLite: POST /api/alerts creates a case | Done |
 | 3 | Single agent with structured output + event-ID check | Not started |
 | 4 | Pipeline to NEEDS_REVIEW, decision endpoint, simulated action, audit log | Not started |
 | 5 | Dashboard: case list, case detail, approve/reject | Not started |
@@ -18,4 +18,5 @@ Only mark something **Done** when it is implemented and tested.
 
 | Date | Change |
 | --- | --- |
+| 2026-12-10 | Day 2: FastAPI app, SQLite tables (cases, case_events, audit_log), alert normalisation, scenario log search with ok/empty/error results, 8 endpoints, 35 tests passing |
 | 2026-12-10 | Day 1: skeleton, schemas (alert, event, agent result, case, decision), scenario A, 21 tests passing |
