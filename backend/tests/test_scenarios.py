@@ -40,3 +40,19 @@ def test_scenario_a_alert_matches_its_events():
     by_id = {e.event_id: e for e in s.logs}
     assert matched <= by_id.keys()
     assert all(by_id[i].source_ip == s.alert.source_ip for i in matched)
+
+
+@pytest.mark.parametrize("name", SCENARIOS)
+def test_fake_agent_output_is_valid_and_grounded(name):
+    from app.config import settings
+    from app.evidence import check_evidence
+    from app.schemas import AgentResult
+
+    from .helpers import scenario_input
+
+    path = settings.scenarios_dir / name / "fake_agent_output.json"
+    if not path.exists():
+        pytest.skip("no canned answer for this scenario")
+    data = scenario_input(name)
+    result = AgentResult.model_validate_json(path.read_text(encoding="utf-8"))
+    assert check_evidence(result, data.alert, data.events, data.threat_intel).valid

@@ -45,6 +45,7 @@ class EvidenceCheck(StrictModel):
     valid: bool
     cited_event_ids: list[str]
     missing_event_ids: list[str] = Field(default_factory=list, description="Cited but not found: possible hallucination")
+    problems: list[str] = Field(default_factory=list, description="Every failed check, in plain words")
 
 
 class Case(StrictModel):
