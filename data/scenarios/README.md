@@ -1,6 +1,8 @@
 # Synthetic scenarios
 
-One folder per incident: `alert.json`, `logs.json`, optional `post_action_logs.json`, and `expected.json`.
+One folder per incident: `alert.json`, `logs.json`, `expected.json`, and optionally `post_action_logs.json`,
+`threat_intel.json` (stub reputation answers, including forced failures) and `fake_agent_output.json` (a canned
+agent answer used by the fake LLM and tests).
 Event IDs must be unique within a folder. Check all folders with `python backend/scripts/check_scenarios.py`.
 
 | Folder | Scenario | Tests |

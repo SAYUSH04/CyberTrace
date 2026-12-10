@@ -3,8 +3,8 @@
 Agentic AI system for cybersecurity incident investigation and response, with human approval before any action.
 Final-year B.Tech project, MES College of Engineering, Kuttippuram (2026-27).
 
-> **Status (Dec 2026):** building the one-agent MVP. Days 1-2 done: schemas, scenario A data, and an API that stores alerts,
-> creates cases and fetches related logs.
+> **Status (Dec 2026):** building the one-agent MVP. Days 1-3 done: schemas, scenario A data, an API that stores alerts
+> and fetches related logs, and the single AI agent with its evidence checker (runs from a script; wired into the API on Day 4).
 > Nothing below "Planned" is implemented yet. See [docs/status.md](docs/status.md).
 
 ## What the MVP does
@@ -101,6 +101,20 @@ You should get a case with status `RECEIVED` and 10 related event IDs.
 | POST | `/api/scenarios/{name}/submit` | Demo shortcut: submit that scenario's alert |
 
 The database is the file `cybertrace.db` at the repo root. Delete it to start fresh.
+
+## Run the agent (Day 3)
+
+From the `backend` folder:
+
+```bash
+python scripts/run_agent.py --fake          # canned answer, no API key needed
+python scripts/run_agent.py                 # real Gemini call: needs LLM_PROVIDER=gemini and GEMINI_API_KEY in .env
+python scripts/run_agent.py --show-prompt   # also print exactly what the agent is sent
+```
+
+The script fetches scenario A's related logs, looks up external IPs in the threat-intel stub, runs the agent,
+and then runs the evidence check. Expected last line: `Evidence check: PASSED`. If Gemini invents an event ID,
+gets a timestamp wrong or targets something not in the evidence, the check says `FAILED` and lists why.
 
 ## Rules for the team
 

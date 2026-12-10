@@ -1,0 +1,46 @@
+{
+  "alert_category": "Suspicious authentication activity",
+  "severity": "high",
+  "confidence": "medium",
+  "confidence_reason": "Five failed RDP logins followed by a success from an external IP with a high abuse score, then local user enumeration on the same host. Confidence is not high because the MFA result for the successful login is missing and nothing proves the login was not the real user. A confirmed MFA failure or the user denying the login would raise it.",
+  "summary": "user01 had 5 failed remote logins from 203.0.113.10 between 02:10 and 02:14 UTC, then a successful login from the same IP at 02:15. The IP has an abuse score of 87 and differs from user01's usual office IP. About 5 minutes later PowerShell enumerated local users on workstation-01 and the host made an outbound HTTPS connection whose destination reputation could not be checked. This pattern fits password guessing followed by account use, but compromise is not confirmed.",
+  "affected_entities": {
+    "users": ["user01"],
+    "hosts": ["workstation-01"],
+    "ips": ["203.0.113.10", "198.51.100.77"],
+    "domains": [],
+    "processes": ["powershell.exe"]
+  },
+  "timeline": [
+    {"timestamp": "2026-11-30T09:02:11Z", "event_id": "E090", "description": "Usual login for user01 from office IP 10.0.0.12"},
+    {"timestamp": "2026-12-01T02:10:05Z", "event_id": "E101", "description": "First failed remote login for user01 from 203.0.113.10"},
+    {"timestamp": "2026-12-01T02:14:21Z", "event_id": "E105", "description": "Fifth failed remote login from the same IP"},
+    {"timestamp": "2026-12-01T02:15:12Z", "event_id": "E106", "description": "Successful remote login for user01 from 203.0.113.10; MFA result missing"},
+    {"timestamp": "2026-12-01T02:19:55Z", "event_id": "E108", "description": "powershell.exe runs Get-LocalUser on workstation-01"},
+    {"timestamp": "2026-12-01T02:21:30Z", "event_id": "E109", "description": "Outbound HTTPS from workstation-01 to 198.51.100.77"}
+  ],
+  "claims": [
+    {"claim_id": "C1", "statement": "Five failed remote logins for user01 came from 203.0.113.10 within about 4 minutes.", "claim_type": "observation", "evidence_event_ids": ["E101", "E102", "E103", "E104", "E105"], "contradicting_event_ids": []},
+    {"claim_id": "C2", "statement": "A remote login for user01 from the same IP succeeded right after the failures.", "claim_type": "observation", "evidence_event_ids": ["E106"], "contradicting_event_ids": []},
+    {"claim_id": "C3", "statement": "203.0.113.10 is not the IP user01 normally logs in from.", "claim_type": "observation", "evidence_event_ids": ["E090", "E106"], "contradicting_event_ids": []},
+    {"claim_id": "C4", "statement": "The reputation service gives 203.0.113.10 an abuse score of 87 from 42 reports.", "claim_type": "observation", "evidence_event_ids": ["T1"], "contradicting_event_ids": []},
+    {"claim_id": "C5", "statement": "Local user accounts were enumerated with PowerShell on workstation-01 shortly after the login.", "claim_type": "observation", "evidence_event_ids": ["E108"], "contradicting_event_ids": []},
+    {"claim_id": "C6", "statement": "The password for user01 was likely guessed and the account may be in use by someone else.", "claim_type": "inference", "evidence_event_ids": ["E101", "E105", "E106", "T1"], "contradicting_event_ids": []},
+    {"claim_id": "C7", "statement": "The PowerShell activity may be follow-up reconnaissance by the same actor, but it could also be the real user.", "claim_type": "inference", "evidence_event_ids": ["E106", "E108"], "contradicting_event_ids": []},
+    {"claim_id": "C8", "statement": "Blocking 203.0.113.10 stops further attempts from this source with little effect on normal work.", "claim_type": "recommendation", "evidence_event_ids": ["E106", "T1"], "contradicting_event_ids": []}
+  ],
+  "unknowns": [
+    "MFA result for the successful login E106",
+    "Whether user01 made the login themselves",
+    "Reputation of 198.51.100.77: the lookup T2 failed (timeout), so it is unknown, not clean",
+    "What data, if any, was sent in the outbound connection E109"
+  ],
+  "proposed_action": {
+    "action_type": "block_ip",
+    "target": "203.0.113.10",
+    "reason": "It is the source of the failed logins and the successful login, and has a high abuse score.",
+    "expected_benefit": "Stops further login attempts and remote sessions from this IP.",
+    "possible_impact": "If user01 really was travelling and using this IP, their remote access is cut off until the block is lifted.",
+    "reversible": true
+  }
+}

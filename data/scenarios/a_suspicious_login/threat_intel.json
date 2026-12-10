@@ -1,0 +1,14 @@
+{
+  "note": "Stub answers for the AbuseIPDB-style lookup. Synthetic values for documentation-range IPs.",
+  "ips": {
+    "203.0.113.10": {
+      "abuse_confidence_score": 87,
+      "total_reports": 42,
+      "country": "Unknown (documentation range)",
+      "usage_type": "Data Center/Web Hosting/Transit"
+    }
+  },
+  "force_error": {
+    "198.51.100.77": "timeout after 5 s"
+  }
+}
