@@ -51,6 +51,7 @@ class Case(StrictModel):
     case_id: str
     status: CaseStatus
     alert: AlertIn
+    log_source: str = Field(description="Where related logs are searched; in the MVP a scenario folder name")
     related_event_ids: list[str] = Field(default_factory=list)
     agent_result: AgentResult | None = None
     evidence_check: EvidenceCheck | None = None

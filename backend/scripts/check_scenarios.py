@@ -8,7 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app.scenarios import list_scenarios, load_scenario  # noqa: E402
+from app.scenarios import list_scenarios, load_scenario
 
 
 def main() -> int:

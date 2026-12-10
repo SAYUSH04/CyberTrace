@@ -10,10 +10,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from google import genai  # noqa: E402
-from pydantic import BaseModel  # noqa: E402
+from google import genai
+from pydantic import BaseModel
 
-from app.config import settings  # noqa: E402
+from app.config import settings
 
 
 class Ping(BaseModel):

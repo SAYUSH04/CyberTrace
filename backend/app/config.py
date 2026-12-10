@@ -20,6 +20,8 @@ class Settings(BaseSettings):
 
     database_url: str = f"sqlite:///{REPO_ROOT / 'cybertrace.db'}"
     scenarios_dir: Path = REPO_ROOT / "data" / "scenarios"
+    # MVP: alerts are investigated against this scenario's logs unless ?scenario= is given.
+    default_scenario: str = "a_suspicious_login"
 
     # MVP only: one reviewer account. Replaced by real users and roles later.
     reviewer_username: str = "reviewer"
