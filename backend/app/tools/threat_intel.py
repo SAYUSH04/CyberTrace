@@ -4,40 +4,16 @@ Answers come from the scenario's threat_intel.json, so demos are repeatable
 and no real data leaves the machine. The real AbuseIPDB client replaces
 this in Phase 4 behind the same function.
 
-Three outcomes are kept apart (design principle 5):
-  found     - the service knows the IP and returned a score
-  not_found - the service answered and has no reports on it
-  error     - the lookup failed: the reputation is UNKNOWN, not clean
+See schemas/intel.py for the three outcomes (found / not_found / error).
 """
 
 import ipaddress
 import json
 from datetime import UTC, datetime
-from enum import Enum
 from pathlib import Path
 
-from pydantic import BaseModel
-
 from ..config import settings
-
-
-class IntelStatus(str, Enum):
-    FOUND = "found"
-    NOT_FOUND = "not_found"
-    ERROR = "error"
-
-
-class IntelResult(BaseModel):
-    intel_id: str  # e.g. T1; agents cite it like an event ID
-    indicator: str
-    status: IntelStatus
-    source: str = "abuseipdb_stub"
-    abuse_confidence_score: int | None = None  # 0-100
-    total_reports: int | None = None
-    country: str | None = None
-    usage_type: str | None = None
-    error: str | None = None
-    retrieved_at: datetime
+from ..schemas.intel import IntelResult, IntelStatus
 
 
 def is_external_ip(value: str) -> bool:
@@ -66,3 +42,5 @@ def lookup_ips(ips: list[str], scenario: str, base: Path | None = None) -> list[
             results.append(IntelResult(intel_id=intel_id, indicator=ip, status=IntelStatus.NOT_FOUND,
                                        retrieved_at=now))
     return results
+
+__all__ = ["IntelResult", "IntelStatus", "is_external_ip", "lookup_ips"]

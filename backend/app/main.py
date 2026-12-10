@@ -11,15 +11,17 @@ from fastapi.middleware.cors import CORSMiddleware
 from .api import cases
 from .config import settings
 from .db.session import Database
+from .orchestrator.llm_provider import default_llm_for_case
 
 
-def create_app(database_url: str | None = None) -> FastAPI:
+def create_app(database_url: str | None = None, llm_for_case=None) -> FastAPI:
     app = FastAPI(
         title="CyberTrace API",
-        version="0.2.0",
+        version="0.4.0",
         description="Alert intake, AI investigation, human approval and simulated response (MVP).",
     )
     app.state.db = Database(database_url or settings.database_url)
+    app.state.llm_for_case = llm_for_case or default_llm_for_case  # tests pass their own
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],  # Vite dev server (Day 5)

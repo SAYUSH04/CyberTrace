@@ -9,15 +9,37 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.config import settings
+from app.llm import FakeLLM  # noqa: E402
 from app.main import create_app
 
 
+def canned_llm(case):
+    """Always the scenario's canned answer, so tests never call Gemini even if .env says so."""
+    text = (settings.scenarios_dir / case.log_source / "fake_agent_output.json").read_text(encoding="utf-8")
+    return FakeLLM(lambda system, prompt: text)
+
+
 @pytest.fixture
-def client(tmp_path):
-    """An API client backed by a fresh SQLite file for each test."""
-    app = create_app(f"sqlite:///{tmp_path / 'test.db'}")
-    with TestClient(app) as c:
-        yield c
+def make_client(tmp_path):
+    """Build an API client on a fresh SQLite file, optionally with a custom LLM."""
+    clients = []
+
+    def _make(llm_for_case=canned_llm):
+        c = TestClient(create_app(f"sqlite:///{tmp_path / f'test{len(clients)}.db'}", llm_for_case))
+        clients.append(c)
+        return c
+
+    yield _make
+    for c in clients:
+        c.close()
+
+
+@pytest.fixture
+def client(make_client):
+    return make_client()
+
+
+REVIEWER = (settings.reviewer_username, settings.reviewer_password)
 
 
 @pytest.fixture

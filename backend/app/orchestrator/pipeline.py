@@ -1,0 +1,153 @@
+"""The case workflow after intake (stages 4-13 of the knowledge document).
+
+    analyse_case:  RECEIVED -> ANALYSING -> NEEDS_REVIEW   (or FAILED)
+    decide_case:   NEEDS_REVIEW -> REJECTED -> CLOSED
+                   NEEDS_REVIEW -> APPROVED -> ACTION_EXECUTED -> CLOSED | ESCALATED
+
+Each stage is a plain function that takes the case and returns the updated
+case, recording every step in the audit log. In Phase 2 these functions
+become LangGraph nodes; in Phase 3 the single agent call splits into five.
+"""
+
+from collections.abc import Callable
+from datetime import UTC, datetime
+
+from sqlalchemy.orm import Session
+
+from ..agents.single import AgentError, AgentInput, run_agent
+from ..db import repository as repo
+from ..evidence import check_evidence
+from ..llm import LLMClient, LLMError
+from ..response.actions import execute_simulated
+from ..response.policy import check_policy
+from ..response.verify import verify_action
+from ..scenarios import load_scenario
+from ..schemas import (
+    ActionStatus,
+    Case,
+    CaseStatus,
+    CheckOutcome,
+    Decision,
+    DecisionIn,
+    DecisionType,
+    EvidenceCheck,
+)
+from ..tools.threat_intel import lookup_ips
+
+LLMForCase = Callable[[Case], LLMClient]
+
+
+class DecisionRefused(Exception):
+    """The decision is not allowed (wrong state, wrong action/target, unverified evidence)."""
+
+
+# ---------- analysis ----------
+
+def _fail(session: Session, case: Case, message: str) -> Case:
+    case = case.model_copy(update={"error": message})
+    return repo.update_case(session, case, CaseStatus.FAILED, message=f"Case failed: {message}")
+
+
+def _external_ips(case: Case, events) -> list[str]:
+    ips = [case.alert.source_ip] + [e.source_ip for e in events]
+    ips += [e.destination.rsplit(":", 1)[0] for e in events if e.destination]
+    return [ip for ip in ips if ip]
+
+
+def analyse_case(session: Session, case: Case, llm_for_case: LLMForCase) -> Case:
+    case = repo.update_case(session, case.model_copy(update={"error": None}), CaseStatus.ANALYSING)
+
+    # Intake records a failed log search in the audit log; without logs there is nothing to analyse.
+    log_search = [a for a in repo.get_audit(session, case.case_id) if a["stage"] == "log_search"]
+    if log_search and log_search[-1]["data"].get("status") == "error":
+        return _fail(session, case, "the log search failed, so related events are unknown")
+    events = repo.get_case_events(session, case.case_id)
+
+    intel = lookup_ips(_external_ips(case, events), case.log_source)
+    repo.add_audit(session, case.case_id, "threat_intel",
+                   f"Looked up {len(intel)} external IPs: " +
+                   (", ".join(f"{t.indicator} {t.status.value}" for t in intel) or "none"),
+                   data={"results": [t.model_dump(mode="json") for t in intel]})
+    case = repo.update_case(session, case.model_copy(update={"threat_intel": intel}))
+
+    data = AgentInput(alert=case.alert, events=events, threat_intel=intel)
+    try:
+        llm = llm_for_case(case)
+        run = run_agent(llm, data)
+        check = check_evidence(run.result, case.alert, events, intel)
+        repo.add_audit(session, case.case_id, "agent", f"Agent answered after {len(run.attempts)} attempt(s)",
+                       actor="agent", data={"model": run.model, "attempt_errors": [a.error for a in run.attempts]})
+        if not check.valid:
+            # Diagram: "missing IDs: retry once" with the problems fed back.
+            repo.add_audit(session, case.case_id, "evidence_check", "Evidence check FAILED; asking the agent once more",
+                           data=check.model_dump(mode="json"))
+            run = run_agent(llm, data, feedback="\n".join(f"- {p}" for p in check.problems))
+            check = check_evidence(run.result, case.alert, events, intel)
+    except (LLMError, AgentError) as exc:
+        return _fail(session, case, f"the agent could not produce a valid answer: {exc}")
+
+    repo.add_audit(session, case.case_id, "evidence_check",
+                   "Evidence check passed" if check.valid else
+                   "Evidence check FAILED again: approval is blocked until the case is re-analysed",
+                   data=check.model_dump(mode="json"))
+    case = case.model_copy(update={"agent_result": run.result, "agent_model": run.model, "evidence_check": check})
+    return repo.update_case(session, case, CaseStatus.NEEDS_REVIEW, message="Report ready for human review")
+
+
+# ---------- decision and response ----------
+
+def _check_decision(case: Case, decision: DecisionIn) -> None:
+    if case.status != CaseStatus.NEEDS_REVIEW:
+        raise DecisionRefused(f"case is {case.status.value}, not NEEDS_REVIEW")
+    proposed = case.agent_result.proposed_action
+    if not decision.matches(proposed):
+        raise DecisionRefused(
+            f"the decision names {decision.action_type.value} on {decision.target!r}, but the proposal is "
+            f"{proposed.action_type.value} on {proposed.target!r}; a decision must name the exact action and target")
+    check: EvidenceCheck | None = case.evidence_check
+    if decision.decision == DecisionType.APPROVE and not (check and check.valid):
+        raise DecisionRefused("the evidence check did not pass, so this report cannot be approved; reject it or re-analyse")
+
+
+def decide_case(session: Session, case: Case, decision_in: DecisionIn, reviewer: str) -> Case:
+    _check_decision(case, decision_in)
+    decision = Decision(**decision_in.model_dump(), case_id=case.case_id, decided_at=datetime.now(UTC))
+    case = case.model_copy(update={"decision": decision})
+    action = case.agent_result.proposed_action
+    detail = f"{action.action_type.value} on {action.target}: {decision.reason}"
+
+    if decision.decision == DecisionType.REJECT:
+        case = repo.update_case(session, case, CaseStatus.REJECTED, actor=reviewer, message=f"Rejected {detail}")
+        return repo.update_case(session, case, CaseStatus.CLOSED, message="Closed after rejection; no action was run")
+
+    case = repo.update_case(session, case, CaseStatus.APPROVED, actor=reviewer, message=f"Approved {detail}")
+    return _respond(session, case)
+
+
+def _respond(session: Session, case: Case) -> Case:
+    action = case.agent_result.proposed_action
+
+    policy = check_policy(action)  # re-checked right before execution
+    repo.add_audit(session, case.case_id, "policy", ("Policy allows: " if policy.allowed else "Policy REFUSES: ")
+                   + policy.reason, data=policy.model_dump(mode="json"))
+    case = case.model_copy(update={"policy": policy})
+    if not policy.allowed:
+        return repo.update_case(session, case, CaseStatus.ESCALATED,
+                                message="Escalated: the approved action is not permitted by policy")
+
+    result = execute_simulated(action, case.log_source)
+    repo.add_audit(session, case.case_id, "action", result.detail, data=result.model_dump(mode="json"))
+    case = case.model_copy(update={"action_result": result})
+    if result.status == ActionStatus.FAILED:
+        return repo.update_case(session, case, CaseStatus.ESCALATED, message="Escalated: the action failed")
+    case = repo.update_case(session, case, CaseStatus.ACTION_EXECUTED)
+
+    later_events = load_scenario(case.log_source).post_action_logs
+    check = verify_action(action, later_events)
+    repo.add_audit(session, case.case_id, "post_action_check", f"{check.outcome.value}: {check.explanation}",
+                   data=check.model_dump(mode="json"))
+    case = case.model_copy(update={"post_action_check": check})
+    if check.outcome == CheckOutcome.NOT_EFFECTIVE:
+        return repo.update_case(session, case, CaseStatus.ESCALATED,
+                                message="Escalated: the action did not stop the activity")
+    return repo.update_case(session, case, CaseStatus.CLOSED, message=f"Closed: post-action check {check.outcome.value}")

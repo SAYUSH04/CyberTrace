@@ -3,7 +3,7 @@ def test_health(client):
 
 
 def test_submit_alert_creates_case_with_related_events(client, scenario_a_alert):
-    r = client.post("/api/alerts", json=scenario_a_alert)
+    r = client.post("/api/alerts?analyse=false", json=scenario_a_alert)
     assert r.status_code == 201, r.text
     case = r.json()
     assert case["case_id"].startswith("CASE-")
@@ -46,6 +46,6 @@ def test_unknown_scenario_and_case(client, scenario_a_alert):
 
 
 def test_status_filter(client):
-    client.post("/api/scenarios/a_suspicious_login/submit")
+    client.post("/api/scenarios/a_suspicious_login/submit?analyse=false")
     assert len(client.get("/api/cases?status=RECEIVED").json()) == 1
     assert client.get("/api/cases?status=CLOSED").json() == []

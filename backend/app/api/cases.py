@@ -1,15 +1,17 @@
 """Routes for alerts and cases."""
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from ..auth.reviewer import require_reviewer
 from ..config import settings
 from ..db import repository as repo
 from ..ingestion.normalise import NormalisationError
 from ..orchestrator.intake import intake_alert
+from ..orchestrator.pipeline import DecisionRefused, analyse_case, decide_case
 from ..scenarios import list_scenarios, load_scenario
-from ..schemas import AlertIn, Case, CaseStatus, NormalisedEvent
+from ..schemas import AlertIn, Case, CaseStatus, DecisionIn, NormalisedEvent
 from .deps import get_session
 
 router = APIRouter(prefix="/api", tags=["cases"])
@@ -52,17 +54,24 @@ def _case_or_404(session: Session, case_id: str) -> Case:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"No case {case_id!r}") from None
 
 
+def _intake_and_analyse(request: Request, session: Session, alert: AlertIn, scenario: str, analyse: bool) -> Case:
+    try:
+        case = intake_alert(session, alert, _known_scenario(scenario))
+    except NormalisationError as exc:
+        raise HTTPException(422, str(exc)) from None
+    return analyse_case(session, case, request.app.state.llm_for_case) if analyse else case
+
+
 @router.post("/alerts", response_model=Case, status_code=status.HTTP_201_CREATED)
 def submit_alert(
     alert: AlertIn,
+    request: Request,
     scenario: str = Query(default=settings.default_scenario, description="Scenario whose logs to search (MVP)"),
+    analyse: bool = Query(default=True, description="Run the agent right away (false = stop at RECEIVED)"),
     session: Session = Depends(get_session),
 ) -> Case:
-    """Submit an alert. Creates a case and fetches related logs."""
-    try:
-        return intake_alert(session, alert, _known_scenario(scenario))
-    except NormalisationError as exc:
-        raise HTTPException(422, str(exc)) from None
+    """Submit an alert: create a case, fetch related logs, and (by default) run the agent up to NEEDS_REVIEW."""
+    return _intake_and_analyse(request, session, alert, scenario, analyse)
 
 
 @router.get("/cases", response_model=list[CaseSummary])
@@ -97,7 +106,34 @@ def get_scenarios() -> list[str]:
 
 @router.post("/scenarios/{name}/submit", response_model=Case, status_code=status.HTTP_201_CREATED,
              tags=["scenarios"])
-def submit_scenario(name: str, session: Session = Depends(get_session)) -> Case:
+def submit_scenario(name: str, request: Request, analyse: bool = True,
+                    session: Session = Depends(get_session)) -> Case:
     """Demo shortcut: submit the scenario's own alert.json."""
     alert = load_scenario(_known_scenario(name)).alert
-    return intake_alert(session, alert, name)
+    return _intake_and_analyse(request, session, alert, name, analyse)
+
+
+@router.post("/cases/{case_id}/analyse", response_model=Case)
+def analyse(case_id: str, request: Request, session: Session = Depends(get_session)) -> Case:
+    """Run (or re-run after FAILED) the agent on a case."""
+    case = _case_or_404(session, case_id)
+    if case.status not in (CaseStatus.RECEIVED, CaseStatus.FAILED):
+        raise HTTPException(status.HTTP_409_CONFLICT, f"case is {case.status.value}; only RECEIVED or FAILED cases can be analysed")
+    return analyse_case(session, case, request.app.state.llm_for_case)
+
+
+@router.post("/cases/{case_id}/decision", response_model=Case)
+def decide(case_id: str, decision: DecisionIn, reviewer: str = Depends(require_reviewer),
+           session: Session = Depends(get_session)) -> Case:
+    """Approve or reject the proposed action. Needs the reviewer login (HTTP Basic).
+
+    The body must name the exact action_type and target that were proposed.
+    Approving runs policy check, simulated action and post-action check.
+    """
+    if decision.reviewer != reviewer:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "reviewer in the body must be the logged-in reviewer")
+    case = _case_or_404(session, case_id)
+    try:
+        return decide_case(session, case, decision, reviewer)
+    except DecisionRefused as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from None
