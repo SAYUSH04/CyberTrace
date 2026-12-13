@@ -10,6 +10,7 @@ Uses a temporary database, so your cybertrace.db is not touched.
 import argparse
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -33,16 +34,26 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("scenarios", nargs="*", help="default: all")
     parser.add_argument("--live", action="store_true", help="use the LLM from .env instead of canned answers")
+    parser.add_argument("--pause", type=float, default=None,
+                        help="seconds to wait between scenarios (default: 10 with --live, to stay under the "
+                             "free-tier requests-per-minute limit; 0 otherwise)")
     args = parser.parse_args()
+    pause = args.pause if args.pause is not None else (10.0 if args.live else 0.0)
+    if args.live and settings.llm_provider != "gemini":
+        print(f"Note: --live uses LLM_PROVIDER from .env, which is {settings.llm_provider!r}. "
+              "Set LLM_PROVIDER=gemini to test the real model.")
 
     all_ok = True
     with tempfile.TemporaryDirectory() as tmp:
         app = create_app(f"sqlite:///{Path(tmp) / 'run.db'}", default_llm_for_case if args.live else canned)
         with TestClient(app) as client:
-            for name in args.scenarios or list_scenarios():
+            for i, name in enumerate(args.scenarios or list_scenarios()):
+                if i and pause:
+                    time.sleep(pause)
                 report = run_scenario(client, name)
                 all_ok &= report.passed
-                print(f"\n{'PASS' if report.passed else 'FAIL'}  {name}  ->  {report.final_status}  ({report.case_id})")
+                model = f", model {report.model}" if report.model else ""
+                print(f"\n{'PASS' if report.passed else 'FAIL'}  {name}  ->  {report.final_status}  ({report.case_id}{model})")
                 for c in report.checks:
                     print(f"   {'ok ' if c.passed else 'XX '} {c.name}{': ' + c.detail if c.detail and not c.passed else ''}")
     print("\nAll scenarios passed." if all_ok else "\nSome checks failed (marked XX).")
