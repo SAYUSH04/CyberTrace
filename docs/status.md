@@ -12,12 +12,13 @@ Only mark something **Done** when it is implemented and tested.
 | 4 | Pipeline to NEEDS_REVIEW, decision endpoint, simulated action, audit log | Done with the fake LLM |
 | 5 | Dashboard: case list, case detail, approve/reject | Done |
 | 6 | Scenarios A, F (reject) and broken lookup pass | Done: A, E, F, G pass with canned answers; not yet run with real Gemini |
-| 7 | README, demo script, rehearsal | Not started |
+| 7 | README, demo script, rehearsal | Done: fresh-clone check, SETUP.md, DEMO.md, demo_setup.py. Team rehearsal still to do |
 
 ## Change log
 
 | Date | Change |
 | --- | --- |
+| 2026-12-13 | Day 7: fresh-clone check passed; docs/SETUP.md (Windows + Mac, common errors), docs/DEMO.md (5-minute script, recovery, likely questions), scripts/demo_setup.py; placeholder Gemini key now counts as missing; 100 tests passing |
 | 2026-12-13 | Day 6: scenarios E (lookup fails), F (reviewer rejects), G (action fails); scenario runner script and end-to-end test; fixed: approved escalation closed the case, unexpected agent errors left cases stuck in ANALYSING, post-action events were not kept with the case; 99 tests passing |
 | 2026-12-10 | Day 5: React + Vite + TypeScript dashboard with case list, case detail (report, evidence check, claims, timeline, intel, events, audit) and approve/reject panel; screenshots in docs/screenshots |
 | 2026-12-10 | Day 4: analysis pipeline (intel, agent, evidence check with one feedback retry), reviewer login, decision endpoint bound to exact action and target, policy check, simulated actions, post-action check, ESCALATED state, 79 tests passing |
