@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     llm_provider: str = "fake"
     gemini_api_key: str = ""
     gemini_model: str = "gemini-2.5-flash"
+    # Day 8: give up on a Gemini call after this many seconds so a slow answer can't hang the dashboard.
+    gemini_timeout_seconds: float = 60.0
 
     database_url: str = f"sqlite:///{REPO_ROOT / 'cybertrace.db'}"
     scenarios_dir: Path = REPO_ROOT / "data" / "scenarios"

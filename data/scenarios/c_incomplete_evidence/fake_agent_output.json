@@ -1,0 +1,100 @@
+{
+  "alert_category": "Possible data exfiltration (incomplete evidence)",
+  "severity": "medium",
+  "confidence": "low",
+  "confidence_reason": "The proxy logs confirm about 2.1 GB left ws-15 for files.example-share.net, but the authentication and endpoint logs are unavailable, so neither the user nor the uploading program is known. The destination has no abuse reports, which does not make it safe. Knowing who was logged in and whether the share is approved would raise or lower confidence.",
+  "summary": "ws-15 sent about 2.1 GB to files.example-share.net (203.0.113.50) in two uploads between 14:11 and 14:17. Earlier traffic from ws-15 that day was small and ordinary. Who was logged in and which program uploaded the data are unknown because those logs could not be searched. The agent does not guess the user and asks an analyst to collect the missing evidence before any containment.",
+  "affected_entities": {
+    "users": [],
+    "hosts": [
+      "ws-15"
+    ],
+    "ips": [
+      "10.0.0.45",
+      "203.0.113.50"
+    ],
+    "domains": [
+      "files.example-share.net"
+    ],
+    "processes": []
+  },
+  "timeline": [
+    {
+      "timestamp": "2026-12-05T09:02:11Z",
+      "event_id": "E704",
+      "description": "Ordinary small web traffic from ws-15 earlier in the day"
+    },
+    {
+      "timestamp": "2026-12-05T14:09:30Z",
+      "event_id": "E701",
+      "description": "ws-15 looks up files.example-share.net"
+    },
+    {
+      "timestamp": "2026-12-05T14:11:02Z",
+      "event_id": "E702",
+      "description": "1.4 GB uploaded to 203.0.113.50"
+    },
+    {
+      "timestamp": "2026-12-05T14:16:40Z",
+      "event_id": "E703",
+      "description": "Another 0.7 GB uploaded to the same address"
+    }
+  ],
+  "claims": [
+    {
+      "claim_id": "C1",
+      "statement": "ws-15 uploaded about 2.1 GB to 203.0.113.50 (files.example-share.net) in two transfers.",
+      "claim_type": "observation",
+      "evidence_event_ids": [
+        "E701",
+        "E702",
+        "E703"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C2",
+      "statement": "This volume is far above ws-15's earlier traffic that day.",
+      "claim_type": "observation",
+      "evidence_event_ids": [
+        "E702",
+        "E703",
+        "E704"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C3",
+      "statement": "The reputation service has no reports for 203.0.113.50; that is not proof that it is safe.",
+      "claim_type": "observation",
+      "evidence_event_ids": [
+        "T2"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C4",
+      "statement": "The upload may be data exfiltration, but it could also be an approved backup or file share.",
+      "claim_type": "inference",
+      "evidence_event_ids": [
+        "E702",
+        "E703"
+      ],
+      "contradicting_event_ids": []
+    }
+  ],
+  "unknowns": [
+    "Who was logged in to ws-15: authentication logs are unavailable (domain controller export timed out)",
+    "Which program made the upload: endpoint logs from ws-15 are unavailable",
+    "What data was uploaded",
+    "Whether files.example-share.net is an approved service"
+  ],
+  "proposed_action": {
+    "action_type": "escalate_to_analyst",
+    "target": null,
+    "reason": "Key evidence (user and process) is missing, so containment would be a guess.",
+    "expected_benefit": "An analyst can collect the missing logs and ask the owner of ws-15 before anything is blocked.",
+    "possible_impact": "If this is real exfiltration, more data may leave while the analyst investigates.",
+    "reversible": true
+  }
+}

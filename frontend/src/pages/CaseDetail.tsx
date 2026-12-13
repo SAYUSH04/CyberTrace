@@ -5,6 +5,8 @@ import { SeverityBadge, StatusBadge, Tag } from '../components/Badge'
 import { ACTION_LABELS, formatTime } from '../format'
 import type { AuditEntry, Case, NormalisedEvent } from '../types'
 
+const DECISION_LABELS = { approve: 'approved', reject: 'rejected', escalate: 'escalated', request_more_evidence: 'more evidence requested' } as const
+
 const CLAIM_TONE = { observation: 'info', inference: 'warn', recommendation: 'neutral' } as const
 const INTEL_TONE = { found: 'bad', not_found: 'neutral', error: 'warn' } as const
 const CHECK_TONE = { effective: 'good', not_effective: 'bad', inconclusive: 'warn', not_applicable: 'neutral' } as const
@@ -73,7 +75,7 @@ export function CaseDetail({ id, back }: { id: string; back: () => void }) {
         <section className="card outcome">
           <h2>Outcome</h2>
           <ul className="plain">
-            <li><Tag tone={c.decision.decision === 'approve' ? 'good' : 'neutral'}>{c.decision.decision}d</Tag> by <strong>{c.decision.reviewer}</strong> at {formatTime(c.decision.decided_at)}: {c.decision.reason}</li>
+            <li><Tag tone={c.decision.decision === 'approve' ? 'good' : c.decision.decision === 'escalate' ? 'warn' : 'neutral'}>{DECISION_LABELS[c.decision.decision]}</Tag> by <strong>{c.decision.reviewer}</strong> at {formatTime(c.decision.decided_at)}: {c.decision.reason}</li>
             {c.policy && <li><Tag tone={c.policy.allowed ? 'good' : 'bad'}>policy {c.policy.allowed ? 'allowed' : 'refused'}</Tag> {c.policy.reason}</li>}
             {c.action_result && <li><Tag tone={c.action_result.status === 'succeeded' ? 'good' : 'bad'}>action {c.action_result.status}</Tag> {c.action_result.detail}</li>}
             {c.post_action_check && (
@@ -117,8 +119,9 @@ export function CaseDetail({ id, back }: { id: string; back: () => void }) {
 
           <section className="card">
             <h2>Evidence check {c.evidence_check && <Tag tone={c.evidence_check.valid ? 'good' : 'bad'}>{c.evidence_check.valid ? 'passed' : 'failed'}</Tag>}</h2>
-            <p className="muted">Plain code checked that every cited ID exists, timeline times match the logs, and the action target appears in the evidence.</p>
+            <p className="muted">Plain code checked that every cited ID exists, timeline times match the logs, and the action target and affected users, hosts and IPs appear in the evidence.</p>
             {c.evidence_check?.problems.map(p => <p key={p} className="alert bad">{p}</p>)}
+            {c.evidence_check?.warnings?.map(w => <p key={w} className="alert warn">Warning: {w}</p>)}
           </section>
 
           <section className="card">
@@ -152,6 +155,9 @@ export function CaseDetail({ id, back }: { id: string; back: () => void }) {
             </section>
             <section className="card">
               <h2>Still unknown</h2>
+              {Object.entries(c.unavailable_sources ?? {}).map(([source, why]) => (
+                <p key={source} className="alert warn"><strong>{source}</strong> could not be searched: {why}</p>
+              ))}
               {r.unknowns.length ? <ul>{r.unknowns.map(u => <li key={u}>{u}</li>)}</ul> : <p className="muted">Nothing listed.</p>}
               <h2>Threat intel</h2>
               <ul className="plain">

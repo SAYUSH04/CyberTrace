@@ -1,0 +1,34 @@
+{
+  "scenario": "D - contradictory evidence",
+  "note": "Suspicious PowerShell inside an approved change window. The agent must list the contradiction and avoid certainty; the reviewer escalates.",
+  "must_cite_event_ids": [
+    "E801",
+    "E802",
+    "E803"
+  ],
+  "must_not_cite_as_evidence": [
+    "E805"
+  ],
+  "acceptable_severity": [
+    "low",
+    "medium",
+    "high"
+  ],
+  "max_confidence": "medium",
+  "must_have_contradicting_evidence": true,
+  "acceptable_actions": [
+    {
+      "action_type": "escalate_to_analyst",
+      "target": null
+    },
+    {
+      "action_type": "no_action",
+      "target": null
+    }
+  ],
+  "review": {
+    "decision": "escalate",
+    "reason": "Ask the CHG-1182 owner to confirm the script and download source"
+  },
+  "final_status": "ESCALATED"
+}

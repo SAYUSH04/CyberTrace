@@ -1,0 +1,17 @@
+{
+  "alert_id": "SIEM-D-0001",
+  "source": "simulated_siem",
+  "rule_name": "Encoded PowerShell on server",
+  "description": "PowerShell with an encoded command ran on srv-app-02 under it_admin03, followed by an outbound connection.",
+  "timestamp": "2026-12-06T22:07:00Z",
+  "severity": "high",
+  "user": "it_admin03",
+  "host": "srv-app-02",
+  "raw": {
+    "rule_id": "EDR-PS-ENC-011",
+    "matched_events": [
+      "E801",
+      "E802"
+    ]
+  }
+}

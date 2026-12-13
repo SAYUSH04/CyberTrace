@@ -3,6 +3,8 @@
     analyse_case:  RECEIVED -> ANALYSING -> NEEDS_REVIEW   (or FAILED)
     decide_case:   NEEDS_REVIEW -> REJECTED -> CLOSED
                    NEEDS_REVIEW -> APPROVED -> ACTION_EXECUTED -> CLOSED | ESCALATED
+                   NEEDS_REVIEW -> ESCALATED                       (reviewer escalates)
+                   NEEDS_REVIEW -> ANALYSING -> NEEDS_REVIEW        (reviewer asks for more evidence)
 
 Each stage is a plain function that takes the case and returns the updated
 case, recording every step in the audit log. In Phase 2 these functions
@@ -55,7 +57,8 @@ def _external_ips(case: Case, events) -> list[str]:
     return [ip for ip in ips if ip]
 
 
-def analyse_case(session: Session, case: Case, llm_for_case: LLMForCase) -> Case:
+def analyse_case(session: Session, case: Case, llm_for_case: LLMForCase,
+                 reviewer_request: str | None = None) -> Case:
     case = repo.update_case(session, case.model_copy(update={"error": None}), CaseStatus.ANALYSING)
 
     # Intake records a failed log search in the audit log; without logs there is nothing to analyse.
@@ -71,10 +74,11 @@ def analyse_case(session: Session, case: Case, llm_for_case: LLMForCase) -> Case
                    data={"results": [t.model_dump(mode="json") for t in intel]})
     case = repo.update_case(session, case.model_copy(update={"threat_intel": intel}))
 
-    data = AgentInput(alert=case.alert, events=events, threat_intel=intel)
+    data = AgentInput(alert=case.alert, events=events, threat_intel=intel,
+                      unavailable_sources=case.unavailable_sources)
     try:
         llm = llm_for_case(case)
-        run = run_agent(llm, data)
+        run = run_agent(llm, data, reviewer_request=reviewer_request)
         check = check_evidence(run.result, case.alert, events, intel)
         repo.add_audit(session, case.case_id, "agent", f"Agent answered after {len(run.attempts)} attempt(s)",
                        actor="agent", data={"model": run.model, "attempt_errors": [a.error for a in run.attempts]})
@@ -82,7 +86,8 @@ def analyse_case(session: Session, case: Case, llm_for_case: LLMForCase) -> Case
             # Diagram: "missing IDs: retry once" with the problems fed back.
             repo.add_audit(session, case.case_id, "evidence_check", "Evidence check FAILED; asking the agent once more",
                            data=check.model_dump(mode="json"))
-            run = run_agent(llm, data, feedback="\n".join(f"- {p}" for p in check.problems))
+            run = run_agent(llm, data, feedback="\n".join(f"- {p}" for p in check.problems),
+                            reviewer_request=reviewer_request)
             check = check_evidence(run.result, case.alert, events, intel)
     except (LLMError, AgentError) as exc:
         return _fail(session, case, f"the agent could not produce a valid answer: {exc}")
@@ -112,7 +117,8 @@ def _check_decision(case: Case, decision: DecisionIn) -> None:
         raise DecisionRefused("the evidence check did not pass, so this report cannot be approved; reject it or re-analyse")
 
 
-def decide_case(session: Session, case: Case, decision_in: DecisionIn, reviewer: str) -> Case:
+def decide_case(session: Session, case: Case, decision_in: DecisionIn, reviewer: str,
+                llm_for_case: LLMForCase | None = None) -> Case:
     _check_decision(case, decision_in)
     decision = Decision(**decision_in.model_dump(), case_id=case.case_id, decided_at=datetime.now(UTC))
     case = case.model_copy(update={"decision": decision})
@@ -122,6 +128,19 @@ def decide_case(session: Session, case: Case, decision_in: DecisionIn, reviewer:
     if decision.decision == DecisionType.REJECT:
         case = repo.update_case(session, case, CaseStatus.REJECTED, actor=reviewer, message=f"Rejected {detail}")
         return repo.update_case(session, case, CaseStatus.CLOSED, message="Closed after rejection; no action was run")
+
+    if decision.decision == DecisionType.ESCALATE:
+        return repo.update_case(session, case, CaseStatus.ESCALATED, actor=reviewer,
+                                message=f"Escalated by the reviewer; no action was run: {decision.reason}")
+
+    if decision.decision == DecisionType.REQUEST_MORE_EVIDENCE:
+        if llm_for_case is None:
+            raise DecisionRefused("re-analysis is not available here")
+        repo.add_audit(session, case.case_id, "decision", f"Reviewer asked for more evidence: {decision.reason}",
+                       actor=reviewer, data=decision.model_dump(mode="json"))
+        # The old report and its evidence check no longer apply; the agent answers again.
+        case = case.model_copy(update={"agent_result": None, "evidence_check": None, "decision": None})
+        return analyse_case(session, case, llm_for_case, reviewer_request=decision.reason)
 
     case = repo.update_case(session, case, CaseStatus.APPROVED, actor=reviewer, message=f"Approved {detail}")
     return _respond(session, case)

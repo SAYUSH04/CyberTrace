@@ -14,8 +14,10 @@ from .common import StrictModel
 
 
 class DecisionType(str, Enum):
-    APPROVE = "approve"
-    REJECT = "reject"
+    APPROVE = "approve"  # run the exact proposed action (simulated)
+    REJECT = "reject"  # run nothing, close the case
+    REQUEST_MORE_EVIDENCE = "request_more_evidence"  # re-analyse with the reviewer's question; run nothing
+    ESCALATE = "escalate"  # hand to a senior analyst; run nothing
 
 
 class DecisionIn(StrictModel):

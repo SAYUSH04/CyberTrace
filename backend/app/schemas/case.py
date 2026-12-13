@@ -20,7 +20,7 @@ class CaseStatus(str, Enum):
     APPROVED = "APPROVED"  # human approved the exact action
     REJECTED = "REJECTED"  # human rejected: nothing is executed
     ACTION_EXECUTED = "ACTION_EXECUTED"  # simulated action ran
-    ESCALATED = "ESCALATED"  # the action did not work or failed: an analyst must take over
+    ESCALATED = "ESCALATED"  # a reviewer escalated, or the action failed/did not work: an analyst must take over
     CLOSED = "CLOSED"  # post-action check done, or rejected case closed
     FAILED = "FAILED"  # a stage failed; see the audit log
 
@@ -29,7 +29,8 @@ class CaseStatus(str, Enum):
 ALLOWED_TRANSITIONS: dict[CaseStatus, set[CaseStatus]] = {
     CaseStatus.RECEIVED: {CaseStatus.ANALYSING, CaseStatus.FAILED},
     CaseStatus.ANALYSING: {CaseStatus.NEEDS_REVIEW, CaseStatus.FAILED},
-    CaseStatus.NEEDS_REVIEW: {CaseStatus.APPROVED, CaseStatus.REJECTED},
+    # Day 8: a reviewer can also escalate, or send the case back for more analysis (section 9.2).
+    CaseStatus.NEEDS_REVIEW: {CaseStatus.APPROVED, CaseStatus.REJECTED, CaseStatus.ESCALATED, CaseStatus.ANALYSING},
     CaseStatus.APPROVED: {CaseStatus.ACTION_EXECUTED, CaseStatus.ESCALATED},
     CaseStatus.REJECTED: {CaseStatus.CLOSED},
     CaseStatus.ACTION_EXECUTED: {CaseStatus.CLOSED, CaseStatus.ESCALATED},
@@ -50,6 +51,8 @@ class EvidenceCheck(StrictModel):
     cited_event_ids: list[str]
     missing_event_ids: list[str] = Field(default_factory=list, description="Cited but not found: possible hallucination")
     problems: list[str] = Field(default_factory=list, description="Every failed check, in plain words")
+    warnings: list[str] = Field(default_factory=list,
+                                description="Things the reviewer should notice; they do not block approval")
 
 
 class Case(StrictModel):
@@ -58,6 +61,8 @@ class Case(StrictModel):
     alert: AlertIn
     log_source: str = Field(description="Where related logs are searched; in the MVP a scenario folder name")
     related_event_ids: list[str] = Field(default_factory=list)
+    unavailable_sources: dict[str, str] = Field(default_factory=dict,
+                                                description="Log sources that could not be searched, and why")
     threat_intel: list[IntelResult] = Field(default_factory=list)
     agent_result: AgentResult | None = None
     agent_model: str | None = None

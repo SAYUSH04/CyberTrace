@@ -1,0 +1,15 @@
+{
+  "alert_id": "SIEM-C-0001",
+  "source": "simulated_siem",
+  "rule_name": "Large outbound upload",
+  "description": "ws-15 uploaded about 2.1 GB to an external address within 10 minutes. The DLP sensor did not record the user or the destination.",
+  "timestamp": "2026-12-05T14:20:00Z",
+  "severity": "medium",
+  "host": "ws-15",
+  "raw": {
+    "rule_id": "DLP-UPLOAD-004",
+    "bytes_out": 2254857830,
+    "user": null,
+    "destination": null
+  }
+}

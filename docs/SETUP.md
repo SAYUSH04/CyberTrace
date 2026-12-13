@@ -123,5 +123,6 @@ To stop either one, click its terminal and press `Ctrl + C`.
 | `API key not valid` | The key is wrong or was deleted: make a new one in AI Studio |
 | `404 ... model not found` | Set `GEMINI_MODEL` to a model listed in AI Studio |
 | `429 RESOURCE_EXHAUSTED` | Free quota used up: wait a minute, or switch to `LLM_PROVIDER=fake` for the demo |
+| `Gemini did not answer within 60 s` | Google is slow or unreachable: check the internet, retry the case with **Run the agent again**, or raise `GEMINI_TIMEOUT_SECONDS` in `.env` |
 | A case shows `FAILED` | Read the red message on the case page, fix the cause, then click **Run the agent again** |
 | Want a clean start | Stop uvicorn, then `python scripts/demo_setup.py --reset` in `backend` |

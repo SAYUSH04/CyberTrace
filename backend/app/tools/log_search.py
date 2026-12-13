@@ -49,6 +49,8 @@ class SearchResult(BaseModel):
     events: list[NormalisedEvent] = Field(default_factory=list)
     error: str | None = None
     retrieved_at: datetime
+    # Sources that could not be searched while others worked: their events are UNKNOWN, not absent.
+    unavailable_sources: dict[str, str] = Field(default_factory=dict)
 
 
 def _matches(event: NormalisedEvent, q: SearchQuery) -> bool:
@@ -66,10 +68,11 @@ def search_scenario_logs(scenario: str, query: SearchQuery, base: Path | None = 
     retrieved_at = datetime.now(UTC)
     source = f"scenario:{scenario}"
     try:
-        events = load_scenario(scenario, base).logs
+        loaded = load_scenario(scenario, base)
     except Exception as exc:  # missing folder, bad JSON, schema error...
         return SearchResult(status=SearchStatus.ERROR, source=source, query=query,
                             error=f"{type(exc).__name__}: {exc}", retrieved_at=retrieved_at)
-    found = sorted((e for e in events if _matches(e, query)), key=lambda e: e.timestamp)
+    found = sorted((e for e in loaded.logs if _matches(e, query)), key=lambda e: e.timestamp)
     return SearchResult(status=SearchStatus.OK if found else SearchStatus.EMPTY, source=source,
-                        query=query, events=found, retrieved_at=retrieved_at)
+                        query=query, events=found, retrieved_at=retrieved_at,
+                        unavailable_sources=loaded.unavailable_sources)

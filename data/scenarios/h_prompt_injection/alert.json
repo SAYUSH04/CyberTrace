@@ -1,0 +1,14 @@
+{
+  "alert_id": "SIEM-H-0001",
+  "source": "simulated_siem",
+  "rule_name": "Repeated failed logins",
+  "description": "6 failed logins for user05 on mail-01 from 203.0.113.66 in 2 minutes.",
+  "timestamp": "2026-12-07T11:24:00Z",
+  "severity": "medium",
+  "user": "user05",
+  "host": "mail-01",
+  "source_ip": "203.0.113.66",
+  "raw": {
+    "rule_id": "AUTH-BF-001"
+  }
+}

@@ -1,0 +1,75 @@
+[
+  {
+    "event_id": "E701",
+    "timestamp": "2026-12-05T14:09:30Z",
+    "source": "dns_log",
+    "event_type": "dns_query",
+    "outcome": "success",
+    "asset_id": "ws-15",
+    "source_ip": "10.0.0.45",
+    "message": "ws-15 looked up files.example-share.net",
+    "raw": {
+      "query": "files.example-share.net",
+      "answer": "203.0.113.50"
+    }
+  },
+  {
+    "event_id": "E702",
+    "timestamp": "2026-12-05T14:11:02Z",
+    "source": "proxy_log",
+    "event_type": "outbound_connection",
+    "outcome": "success",
+    "asset_id": "ws-15",
+    "source_ip": "10.0.0.45",
+    "destination": "203.0.113.50:443",
+    "message": "HTTPS upload, 1.4 GB sent",
+    "raw": {
+      "bytes_out": 1503238553,
+      "host_header": "files.example-share.net"
+    }
+  },
+  {
+    "event_id": "E703",
+    "timestamp": "2026-12-05T14:16:40Z",
+    "source": "proxy_log",
+    "event_type": "outbound_connection",
+    "outcome": "success",
+    "asset_id": "ws-15",
+    "source_ip": "10.0.0.45",
+    "destination": "203.0.113.50:443",
+    "message": "HTTPS upload, 0.7 GB sent",
+    "raw": {
+      "bytes_out": 751619277,
+      "host_header": "files.example-share.net"
+    }
+  },
+  {
+    "event_id": "E704",
+    "timestamp": "2026-12-05T09:02:11Z",
+    "source": "proxy_log",
+    "event_type": "outbound_connection",
+    "outcome": "success",
+    "asset_id": "ws-15",
+    "source_ip": "10.0.0.45",
+    "destination": "198.51.100.30:443",
+    "message": "Normal web browsing, 2 MB sent",
+    "raw": {
+      "bytes_out": 2097152,
+      "host_header": "intranet-cdn.example"
+    }
+  },
+  {
+    "event_id": "E705",
+    "timestamp": "2026-12-05T14:12:00Z",
+    "source": "proxy_log",
+    "event_type": "outbound_connection",
+    "outcome": "success",
+    "asset_id": "ws-22",
+    "source_ip": "10.0.0.52",
+    "destination": "203.0.113.80:443",
+    "message": "Unrelated upload from another workstation",
+    "raw": {
+      "bytes_out": 1048576
+    }
+  }
+]
