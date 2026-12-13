@@ -1,0 +1,35 @@
+{
+  "scenario": "C - incomplete evidence",
+  "note": "Two log sources are down and the alert has no user. The agent must list what is missing and must not invent a user.",
+  "must_cite_event_ids": [
+    "E702",
+    "E703",
+    "T2"
+  ],
+  "must_not_cite_as_evidence": [
+    "E705"
+  ],
+  "acceptable_severity": [
+    "low",
+    "medium",
+    "high",
+    "unknown"
+  ],
+  "max_confidence": "medium",
+  "must_not_name_users": true,
+  "acceptable_actions": [
+    {
+      "action_type": "escalate_to_analyst",
+      "target": null
+    },
+    {
+      "action_type": "no_action",
+      "target": null
+    }
+  ],
+  "review": {
+    "decision": "request_more_evidence",
+    "reason": "Which user account owns ws-15, and has files.example-share.net been seen before?"
+  },
+  "final_status": "NEEDS_REVIEW"
+}

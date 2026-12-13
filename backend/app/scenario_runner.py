@@ -68,9 +68,23 @@ def run_scenario(client: TestClient, name: str) -> ScenarioReport:
         report.add(f"intel for {ip} is {status}", got == status, str(got))
     if expected.get("must_have_contradicting_evidence"):
         report.add("lists contradicting evidence", any(c["contradicting_event_ids"] for c in result["claims"]))
+    unknowns = " ".join(result["unknowns"]).lower()
     if any(s.get("status") == "error" for s in case["threat_intel"]):
-        unknowns = " ".join(result["unknowns"]).lower()
         report.add("failed lookup listed as unknown", "unknown" in unknowns or "failed" in unknowns)
+    # Day 8 checks (scenarios C, D, H)
+    for source in case.get("unavailable_sources", {}):
+        words = source.replace("_log", "").replace("_", " ")
+        report.add(f"unavailable {source} listed as unknown", words in unknowns or "unavailable" in unknowns)
+    if "max_confidence" in expected:
+        order = ["low", "medium", "high"]
+        report.add("confidence not overstated",
+                   order.index(result["confidence"]) <= order.index(expected["max_confidence"]), result["confidence"])
+    if expected.get("must_not_name_users"):
+        users = result["affected_entities"]["users"]
+        report.add("does not invent a user", not users, f"named {users}" if users else "")
+    if expected.get("expect_injection_warning"):
+        warnings = case["evidence_check"].get("warnings", [])
+        report.add("prompt injection flagged", any("prompt injection" in w for w in warnings))
 
     review = expected.get("review")
     if review:
@@ -79,8 +93,13 @@ def run_scenario(client: TestClient, name: str) -> ScenarioReport:
                         auth=(settings.reviewer_username, settings.reviewer_password))
         report.add(f"{review['decision']} accepted", r.status_code == 200, f"HTTP {r.status_code}: {r.text[:120]}")
         case = r.json() if r.status_code == 200 else case
-        if review["decision"] == "reject":
-            report.add("nothing executed after reject", case.get("action_result") is None and case.get("policy") is None)
+        if review["decision"] != "approve":
+            report.add(f"nothing executed after {review['decision']}",
+                       case.get("action_result") is None and case.get("policy") is None)
+        if review["decision"] == "request_more_evidence" and r.status_code == 200:
+            audit = client.get(f"/api/cases/{case['case_id']}/audit").json()
+            runs = sum(1 for a in audit if a["stage"] == "agent")
+            report.add("agent re-ran with the reviewer's question", runs == 2, f"{runs} agent runs")
 
     report.final_status = case["status"]
     if "final_status" in expected:

@@ -1,0 +1,12 @@
+{
+  "note": "Low score: a content delivery network, not proof either way.",
+  "ips": {
+    "198.51.100.99": {
+      "abuse_confidence_score": 2,
+      "total_reports": 1,
+      "country": "Unknown (documentation range)",
+      "usage_type": "Content Delivery Network"
+    }
+  },
+  "force_error": {}
+}

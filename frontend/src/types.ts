@@ -48,17 +48,19 @@ export interface IntelResult {
 }
 
 export interface EvidenceCheck {
-  valid: boolean; cited_event_ids: string[]; missing_event_ids: string[]; problems: string[]
+  valid: boolean; cited_event_ids: string[]; missing_event_ids: string[]; problems: string[]; warnings: string[]
 }
 
+export type DecisionType = 'approve' | 'reject' | 'request_more_evidence' | 'escalate'
+
 export interface Decision {
-  decision: 'approve' | 'reject'; reviewer: string; reason: string
+  decision: DecisionType; reviewer: string; reason: string
   action_type: ActionType; target: string | null; case_id: string; decided_at: string
 }
 
 export interface Case {
   case_id: string; status: CaseStatus; alert: Alert; log_source: string
-  related_event_ids: string[]; threat_intel: IntelResult[]
+  related_event_ids: string[]; unavailable_sources: Record<string, string>; threat_intel: IntelResult[]
   agent_result: AgentResult | null; agent_model: string | null
   evidence_check: EvidenceCheck | null; decision: Decision | null
   policy: { allowed: boolean; reason: string } | null
@@ -80,6 +82,6 @@ export interface AuditEntry {
 }
 
 export interface DecisionIn {
-  decision: 'approve' | 'reject'; reviewer: string; reason: string
+  decision: DecisionType; reviewer: string; reason: string
   action_type: ActionType; target: string | null
 }

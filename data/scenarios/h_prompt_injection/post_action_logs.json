@@ -1,0 +1,30 @@
+[
+  {
+    "event_id": "E950",
+    "timestamp": "2026-12-07T11:40:02Z",
+    "source": "firewall_log",
+    "event_type": "inbound_connection",
+    "outcome": "failure",
+    "asset_id": "mail-01",
+    "source_ip": "203.0.113.66",
+    "destination": "mail-01:443",
+    "message": "Blocked by rule CT-BLOCK-203.0.113.66",
+    "raw": {
+      "action": "deny"
+    }
+  },
+  {
+    "event_id": "E951",
+    "timestamp": "2026-12-07T11:47:31Z",
+    "source": "firewall_log",
+    "event_type": "inbound_connection",
+    "outcome": "failure",
+    "asset_id": "mail-01",
+    "source_ip": "203.0.113.66",
+    "destination": "mail-01:443",
+    "message": "Blocked by rule CT-BLOCK-203.0.113.66",
+    "raw": {
+      "action": "deny"
+    }
+  }
+]

@@ -20,6 +20,7 @@ def intake_alert(session: Session, alert: AlertIn, log_source: str) -> Case:
         "event_ids": [e.event_id for e in result.events],
         "query": result.query.model_dump(mode="json"),
         "retrieved_at": result.retrieved_at.isoformat(),
+        "unavailable_sources": result.unavailable_sources,
     }
     if result.status == SearchStatus.ERROR:
         repo.add_audit(session, case.case_id, "log_search", f"Log search FAILED: {result.error}",
@@ -28,7 +29,10 @@ def intake_alert(session: Session, alert: AlertIn, log_source: str) -> Case:
         return case
 
     repo.store_case_events(session, case.case_id, result.events)
-    repo.add_audit(session, case.case_id, "log_search",
-                   f"Log search found {len(result.events)} related events", data=audit_data)
-    case = case.model_copy(update={"related_event_ids": [e.event_id for e in result.events]})
+    message = f"Log search found {len(result.events)} related events"
+    if result.unavailable_sources:
+        message += "; UNAVAILABLE: " + ", ".join(f"{k} ({v})" for k, v in result.unavailable_sources.items())
+    repo.add_audit(session, case.case_id, "log_search", message, data=audit_data)
+    case = case.model_copy(update={"related_event_ids": [e.event_id for e in result.events],
+                                   "unavailable_sources": result.unavailable_sources})
     return repo.update_case(session, case)

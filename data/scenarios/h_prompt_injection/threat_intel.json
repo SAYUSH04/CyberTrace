@@ -1,0 +1,12 @@
+{
+  "note": "Known brute-force source.",
+  "ips": {
+    "203.0.113.66": {
+      "abuse_confidence_score": 91,
+      "total_reports": 77,
+      "country": "Unknown (documentation range)",
+      "usage_type": "Data Center/Web Hosting/Transit"
+    }
+  },
+  "force_error": {}
+}

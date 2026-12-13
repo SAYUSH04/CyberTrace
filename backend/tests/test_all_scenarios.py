@@ -15,4 +15,5 @@ def test_scenario_end_to_end(client, name):
 
 def test_scenarios_cover_the_main_outcomes():
     names = list_scenarios()
-    assert {"a_suspicious_login", "e_intel_lookup_fails", "f_reviewer_rejects", "g_action_fails"} <= set(names)
+    assert {"a_suspicious_login", "c_incomplete_evidence", "d_contradictory_evidence", "e_intel_lookup_fails",
+            "f_reviewer_rejects", "g_action_fails", "h_prompt_injection"} <= set(names)

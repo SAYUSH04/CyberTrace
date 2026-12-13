@@ -1,0 +1,90 @@
+[
+  {
+    "event_id": "E800",
+    "timestamp": "2026-12-06T21:58:12Z",
+    "source": "authentication_log",
+    "event_type": "successful_login",
+    "outcome": "success",
+    "principal": "it_admin03",
+    "asset_id": "srv-app-02",
+    "source_ip": "10.0.0.5",
+    "message": "Remote desktop login from jump host jump-01",
+    "raw": {
+      "win_event_id": 4624,
+      "logon_type": 10
+    }
+  },
+  {
+    "event_id": "E801",
+    "timestamp": "2026-12-06T22:05:40Z",
+    "source": "endpoint_log",
+    "event_type": "process_start",
+    "outcome": "success",
+    "principal": "it_admin03",
+    "asset_id": "srv-app-02",
+    "process": "powershell.exe",
+    "message": "powershell.exe -NoProfile -EncodedCommand SQBuAHYAbwBrAGUALQBXAGUAYgBSAGUAcQB1AGUAcwB0AA==",
+    "raw": {
+      "parent": "explorer.exe",
+      "decoded_preview": "Invoke-WebRequest ..."
+    }
+  },
+  {
+    "event_id": "E802",
+    "timestamp": "2026-12-06T22:05:44Z",
+    "source": "firewall_log",
+    "event_type": "outbound_connection",
+    "outcome": "success",
+    "asset_id": "srv-app-02",
+    "source_ip": "10.0.1.12",
+    "destination": "198.51.100.99:443",
+    "message": "Outbound HTTPS from srv-app-02",
+    "raw": {
+      "bytes_in": 18874368
+    }
+  },
+  {
+    "event_id": "E803",
+    "timestamp": "2026-12-06T21:30:00Z",
+    "source": "change_management",
+    "event_type": "change_window_open",
+    "outcome": "success",
+    "principal": "it_admin03",
+    "asset_id": "srv-app-02",
+    "message": "CHG-1182 approved: install vendor patch on srv-app-02, 22:00-23:00, implementer it_admin03",
+    "raw": {
+      "ticket": "CHG-1182",
+      "approved_by": "it_manager01",
+      "window_start": "2026-12-06T22:00:00Z",
+      "window_end": "2026-12-06T23:00:00Z"
+    }
+  },
+  {
+    "event_id": "E804",
+    "timestamp": "2026-12-06T22:10:00Z",
+    "source": "endpoint_log",
+    "event_type": "service_restart",
+    "outcome": "success",
+    "principal": "it_admin03",
+    "asset_id": "srv-app-02",
+    "process": "services.exe",
+    "message": "Service AppVendorSvc restarted",
+    "raw": {
+      "service": "AppVendorSvc"
+    }
+  },
+  {
+    "event_id": "E805",
+    "timestamp": "2026-12-06T22:03:00Z",
+    "source": "authentication_log",
+    "event_type": "successful_login",
+    "outcome": "success",
+    "principal": "user09",
+    "asset_id": "laptop-09",
+    "source_ip": "10.0.0.39",
+    "message": "Unrelated login",
+    "raw": {
+      "win_event_id": 4624
+    }
+  }
+]

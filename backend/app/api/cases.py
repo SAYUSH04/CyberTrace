@@ -123,17 +123,19 @@ def analyse(case_id: str, request: Request, session: Session = Depends(get_sessi
 
 
 @router.post("/cases/{case_id}/decision", response_model=Case)
-def decide(case_id: str, decision: DecisionIn, reviewer: str = Depends(require_reviewer),
+def decide(case_id: str, decision: DecisionIn, request: Request, reviewer: str = Depends(require_reviewer),
            session: Session = Depends(get_session)) -> Case:
-    """Approve or reject the proposed action. Needs the reviewer login (HTTP Basic).
+    """Approve, reject, escalate, or ask for more evidence. Needs the reviewer login (HTTP Basic).
 
     The body must name the exact action_type and target that were proposed.
     Approving runs policy check, simulated action and post-action check.
+    request_more_evidence re-runs the agent with the reason as the reviewer's question.
+    escalate hands the case to an analyst. Neither runs an action.
     """
     if decision.reviewer != reviewer:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "reviewer in the body must be the logged-in reviewer")
     case = _case_or_404(session, case_id)
     try:
-        return decide_case(session, case, decision, reviewer)
+        return decide_case(session, case, decision, reviewer, request.app.state.llm_for_case)
     except DecisionRefused as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from None

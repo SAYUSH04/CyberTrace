@@ -1,0 +1,110 @@
+{
+  "alert_category": "Suspicious script execution with a possible legitimate explanation",
+  "severity": "medium",
+  "confidence": "low",
+  "confidence_reason": "Encoded PowerShell followed by a download is a common attack pattern, but an approved change ticket covers this exact server, admin and time window, and a vendor service restarted afterwards as a patch would do. The evidence points both ways. Confirming the script with the change owner, or decoding the full command, would settle it.",
+  "summary": "it_admin03 logged in to srv-app-02 from the jump host and ran PowerShell with an encoded command, which then downloaded about 18 MB from 198.51.100.99. This looks suspicious on its own. However, change CHG-1182 approved it_admin03 to patch srv-app-02 between 22:00 and 23:00, and the vendor service restarted at 22:10. The agent does not claim either answer and asks an analyst to confirm with the change owner.",
+  "affected_entities": {
+    "users": [
+      "it_admin03"
+    ],
+    "hosts": [
+      "srv-app-02"
+    ],
+    "ips": [
+      "198.51.100.99"
+    ],
+    "domains": [],
+    "processes": [
+      "powershell.exe"
+    ]
+  },
+  "timeline": [
+    {
+      "timestamp": "2026-12-06T21:30:00Z",
+      "event_id": "E803",
+      "description": "Change CHG-1182 approved for srv-app-02, 22:00-23:00"
+    },
+    {
+      "timestamp": "2026-12-06T21:58:12Z",
+      "event_id": "E800",
+      "description": "it_admin03 logs in from the jump host"
+    },
+    {
+      "timestamp": "2026-12-06T22:05:40Z",
+      "event_id": "E801",
+      "description": "Encoded PowerShell runs"
+    },
+    {
+      "timestamp": "2026-12-06T22:05:44Z",
+      "event_id": "E802",
+      "description": "18 MB downloaded from 198.51.100.99"
+    },
+    {
+      "timestamp": "2026-12-06T22:10:00Z",
+      "event_id": "E804",
+      "description": "AppVendorSvc restarts"
+    }
+  ],
+  "claims": [
+    {
+      "claim_id": "C1",
+      "statement": "PowerShell with an encoded command ran on srv-app-02 under it_admin03 and was followed by a download.",
+      "claim_type": "observation",
+      "evidence_event_ids": [
+        "E801",
+        "E802"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C2",
+      "statement": "An approved change covers this server, user and time.",
+      "claim_type": "observation",
+      "evidence_event_ids": [
+        "E803"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C3",
+      "statement": "The script may be malicious (for example a downloader).",
+      "claim_type": "inference",
+      "evidence_event_ids": [
+        "E801",
+        "E802"
+      ],
+      "contradicting_event_ids": [
+        "E803",
+        "E804",
+        "T1"
+      ]
+    },
+    {
+      "claim_id": "C4",
+      "statement": "The activity may be the approved vendor patch.",
+      "claim_type": "inference",
+      "evidence_event_ids": [
+        "E800",
+        "E803",
+        "E804"
+      ],
+      "contradicting_event_ids": [
+        "E801"
+      ]
+    }
+  ],
+  "unknowns": [
+    "The full decoded PowerShell command",
+    "Whether the vendor patch is downloaded from 198.51.100.99",
+    "Whether it_admin03 actually ran the script themselves"
+  ],
+  "proposed_action": {
+    "action_type": "escalate_to_analyst",
+    "target": null,
+    "reason": "The evidence conflicts; isolating a production server on a guess could break an approved change.",
+    "expected_benefit": "An analyst confirms with the change owner whether the script is the patch.",
+    "possible_impact": "If the script is malicious, it keeps running until the analyst decides.",
+    "reversible": true
+  }
+}

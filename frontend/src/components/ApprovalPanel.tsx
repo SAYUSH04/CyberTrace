@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { api, ApiError } from '../api'
 import { ACTION_LABELS } from '../format'
-import type { Case } from '../types'
+import type { Case, DecisionType } from '../types'
 
 // Login is kept only for this browser tab.
 const KEY = 'cybertrace.reviewer'
@@ -17,7 +17,7 @@ export function ApprovalPanel({ c, onDone }: { c: Case; onDone: (updated: Case) 
   const action = c.agent_result!.proposed_action
   const evidenceOk = c.evidence_check?.valid === true
 
-  async function decide(decision: 'approve' | 'reject') {
+  async function decide(decision: DecisionType) {
     setError(null)
     if (!username || !password) return setError('Enter the reviewer username and password.')
     if (!reason.trim()) return setError('Write a reason for your decision; it goes into the audit log.')
@@ -43,6 +43,8 @@ export function ApprovalPanel({ c, onDone }: { c: Case; onDone: (updated: Case) 
         The agent proposes <strong>{ACTION_LABELS[action.action_type]}</strong>
         {action.target && <> on <code>{action.target}</code></>}. Approving runs a <em>simulated</em> action
         and then checks whether it worked. Rejecting closes the case and runs nothing.
+        <em> Request more evidence</em> sends your reason to the agent as a question and gives you a new report.
+        <em> Escalate</em> hands the case to a senior analyst. Neither of those runs any action.
       </p>
       {!evidenceOk && (
         <p className="alert bad">The evidence check failed, so this report cannot be approved. Reject it, or ask for a re-analysis.</p>
@@ -61,6 +63,10 @@ export function ApprovalPanel({ c, onDone }: { c: Case; onDone: (updated: Case) 
           Approve {ACTION_LABELS[action.action_type].toLowerCase()}
         </button>
         <button className="reject" disabled={busy} onClick={() => decide('reject')}>Reject</button>
+        <button className="secondary" disabled={busy} onClick={() => decide('request_more_evidence')}
+          title="Write your question in the reason box">Request more evidence</button>
+        <button className="secondary" disabled={busy} onClick={() => decide('escalate')}>Escalate</button>
+        {busy && <span className="muted">Working…</span>}
       </div>
     </section>
   )

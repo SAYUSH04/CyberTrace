@@ -1,0 +1,4 @@
+{
+  "authentication_log": "Export from the domain controller timed out, so it is unknown who was logged in to ws-15",
+  "endpoint_log": "The EDR agent on ws-15 has not reported since 2026-12-04, so the uploading process is unknown"
+}
