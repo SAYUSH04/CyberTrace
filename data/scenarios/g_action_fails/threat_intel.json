@@ -1,0 +1,12 @@
+{
+  "note": "Known scanner.",
+  "ips": {
+    "203.0.113.200": {
+      "abuse_confidence_score": 100,
+      "total_reports": 311,
+      "country": "Unknown (documentation range)",
+      "usage_type": "Data Center/Web Hosting/Transit"
+    }
+  },
+  "force_error": {}
+}

@@ -124,3 +124,20 @@ def test_llm_failure_marks_case_failed_and_can_be_retried(make_client):
 def test_analyse_refused_on_case_under_review(client):
     case = submit(client)
     assert client.post(f"/api/cases/{case['case_id']}/analyse").status_code == 409
+
+
+def test_unexpected_agent_error_fails_case_instead_of_hanging(make_client):
+    def explode(case):
+        raise FileNotFoundError("fake_agent_output.json")
+
+    case = submit(make_client(explode))
+    assert case["status"] == "FAILED"
+    assert "FileNotFoundError" in case["error"]
+
+
+def test_post_action_check_keeps_copies_of_its_events(client):
+    case = submit(client)
+    case = client.post(f"/api/cases/{case['case_id']}/decision", json=APPROVE_BLOCK, auth=REVIEWER).json()
+    kept = case["post_action_check"]["evidence_events"]
+    assert [e["event_id"] for e in kept] == ["E201", "E202"]
+    assert kept[0]["source_ip"] == "203.0.113.10"

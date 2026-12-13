@@ -11,8 +11,8 @@ from ..schemas import ActionType, CheckOutcome, NormalisedEvent, Outcome, PostAc
 
 
 def _result(outcome: CheckOutcome, explanation: str, events: list[NormalisedEvent] = ()) -> PostActionCheck:
-    return PostActionCheck(outcome=outcome, explanation=explanation,
-                           evidence_event_ids=[e.event_id for e in events], checked_at=datetime.now(UTC))
+    return PostActionCheck(outcome=outcome, explanation=explanation, evidence_event_ids=[e.event_id for e in events],
+                           evidence_events=list(events), checked_at=datetime.now(UTC))
 
 
 def verify_action(action: ProposedAction, later_events: list[NormalisedEvent]) -> PostActionCheck:

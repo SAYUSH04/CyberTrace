@@ -57,3 +57,4 @@ ul.plain { list-style: none; padding: 0; margin: 0; }
 ul.plain li { padding: 4px 0; }
 ol.timeline { padding-left: 18px; margin: 0; }
 ol.timeline li { padding: 3px 0; }
+.after-events { margin: 6px 0 0 16px; font-size: 13px; color: var(--muted); }

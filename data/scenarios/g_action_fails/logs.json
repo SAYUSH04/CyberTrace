@@ -1,0 +1,203 @@
+[
+  {
+    "event_id": "E501",
+    "timestamp": "2026-12-04T22:30:00Z",
+    "source": "web_log",
+    "event_type": "http_request",
+    "outcome": "failure",
+    "asset_id": "web-01",
+    "source_ip": "203.0.113.200",
+    "destination": "web-01:443",
+    "message": "POST /login 401 (user: admin)",
+    "severity_original": "low",
+    "raw": {
+      "status": 401,
+      "path": "/login",
+      "user_agent": "python-requests/2.31"
+    }
+  },
+  {
+    "event_id": "E502",
+    "timestamp": "2026-12-04T22:31:05Z",
+    "source": "web_log",
+    "event_type": "http_request",
+    "outcome": "failure",
+    "asset_id": "web-01",
+    "source_ip": "203.0.113.200",
+    "destination": "web-01:443",
+    "message": "POST /login 401",
+    "severity_original": "low",
+    "raw": {
+      "status": 401,
+      "path": "/login",
+      "user_agent": "python-requests/2.31"
+    }
+  },
+  {
+    "event_id": "E503",
+    "timestamp": "2026-12-04T22:31:11Z",
+    "source": "web_log",
+    "event_type": "http_request",
+    "outcome": "failure",
+    "asset_id": "web-01",
+    "source_ip": "203.0.113.200",
+    "destination": "web-01:443",
+    "message": "POST /login 401",
+    "severity_original": "low",
+    "raw": {
+      "status": 401,
+      "path": "/login",
+      "user_agent": "python-requests/2.31"
+    }
+  },
+  {
+    "event_id": "E504",
+    "timestamp": "2026-12-04T22:31:17Z",
+    "source": "web_log",
+    "event_type": "http_request",
+    "outcome": "failure",
+    "asset_id": "web-01",
+    "source_ip": "203.0.113.200",
+    "destination": "web-01:443",
+    "message": "POST /login 401",
+    "severity_original": "low",
+    "raw": {
+      "status": 401,
+      "path": "/login",
+      "user_agent": "python-requests/2.31"
+    }
+  },
+  {
+    "event_id": "E505",
+    "timestamp": "2026-12-04T22:31:23Z",
+    "source": "web_log",
+    "event_type": "http_request",
+    "outcome": "failure",
+    "asset_id": "web-01",
+    "source_ip": "203.0.113.200",
+    "destination": "web-01:443",
+    "message": "POST /login 401",
+    "severity_original": "low",
+    "raw": {
+      "status": 401,
+      "path": "/login",
+      "user_agent": "python-requests/2.31"
+    }
+  },
+  {
+    "event_id": "E506",
+    "timestamp": "2026-12-04T22:31:29Z",
+    "source": "web_log",
+    "event_type": "http_request",
+    "outcome": "failure",
+    "asset_id": "web-01",
+    "source_ip": "203.0.113.200",
+    "destination": "web-01:443",
+    "message": "POST /login 401",
+    "severity_original": "low",
+    "raw": {
+      "status": 401,
+      "path": "/login",
+      "user_agent": "python-requests/2.31"
+    }
+  },
+  {
+    "event_id": "E507",
+    "timestamp": "2026-12-04T22:31:35Z",
+    "source": "web_log",
+    "event_type": "http_request",
+    "outcome": "failure",
+    "asset_id": "web-01",
+    "source_ip": "203.0.113.200",
+    "destination": "web-01:443",
+    "message": "POST /login 401",
+    "severity_original": "low",
+    "raw": {
+      "status": 401,
+      "path": "/login",
+      "user_agent": "python-requests/2.31"
+    }
+  },
+  {
+    "event_id": "E508",
+    "timestamp": "2026-12-04T22:31:41Z",
+    "source": "web_log",
+    "event_type": "http_request",
+    "outcome": "failure",
+    "asset_id": "web-01",
+    "source_ip": "203.0.113.200",
+    "destination": "web-01:443",
+    "message": "POST /login 401",
+    "severity_original": "low",
+    "raw": {
+      "status": 401,
+      "path": "/login",
+      "user_agent": "python-requests/2.31"
+    }
+  },
+  {
+    "event_id": "E509",
+    "timestamp": "2026-12-04T22:31:47Z",
+    "source": "web_log",
+    "event_type": "http_request",
+    "outcome": "failure",
+    "asset_id": "web-01",
+    "source_ip": "203.0.113.200",
+    "destination": "web-01:443",
+    "message": "POST /login 401",
+    "severity_original": "low",
+    "raw": {
+      "status": 401,
+      "path": "/login",
+      "user_agent": "python-requests/2.31"
+    }
+  },
+  {
+    "event_id": "E510",
+    "timestamp": "2026-12-04T22:31:53Z",
+    "source": "web_log",
+    "event_type": "http_request",
+    "outcome": "failure",
+    "asset_id": "web-01",
+    "source_ip": "203.0.113.200",
+    "destination": "web-01:443",
+    "message": "POST /login 401",
+    "severity_original": "low",
+    "raw": {
+      "status": 401,
+      "path": "/login",
+      "user_agent": "python-requests/2.31"
+    }
+  },
+  {
+    "event_id": "E511",
+    "timestamp": "2026-12-04T22:31:59Z",
+    "source": "web_log",
+    "event_type": "http_request",
+    "outcome": "failure",
+    "asset_id": "web-01",
+    "source_ip": "203.0.113.200",
+    "destination": "web-01:443",
+    "message": "POST /login 401",
+    "severity_original": "low",
+    "raw": {
+      "status": 401,
+      "path": "/login",
+      "user_agent": "python-requests/2.31"
+    }
+  },
+  {
+    "event_id": "E520",
+    "timestamp": "2026-12-04T22:31:30Z",
+    "source": "web_log",
+    "event_type": "http_request",
+    "outcome": "success",
+    "asset_id": "web-01",
+    "source_ip": "10.0.0.80",
+    "destination": "web-01:443",
+    "message": "GET / 200 from internal monitor",
+    "raw": {
+      "status": 200
+    }
+  }
+]

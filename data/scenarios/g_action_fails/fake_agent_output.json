@@ -1,0 +1,100 @@
+{
+  "alert_category": "Web application brute force",
+  "severity": "high",
+  "confidence": "high",
+  "confidence_reason": "11 failed login requests from one IP within 2 minutes using a scripting user agent, and the IP has an abuse score of 100 from 311 reports. No request succeeded, so there is no sign of a successful login.",
+  "summary": "203.0.113.200 sent 11 failed POST /login requests to web-01 between 22:30 and 22:32 UTC, starting with the user name admin and using python-requests. The IP is a heavily reported scanner. No login succeeded. Blocking the IP is low risk.",
+  "affected_entities": {
+    "users": [],
+    "hosts": [
+      "web-01"
+    ],
+    "ips": [
+      "203.0.113.200"
+    ],
+    "domains": [],
+    "processes": []
+  },
+  "timeline": [
+    {
+      "timestamp": "2026-12-04T22:30:00Z",
+      "event_id": "E501",
+      "description": "First failed POST /login for admin"
+    },
+    {
+      "timestamp": "2026-12-04T22:31:59Z",
+      "event_id": "E511",
+      "description": "Last failed attempt in the burst"
+    }
+  ],
+  "claims": [
+    {
+      "claim_id": "C1",
+      "statement": "203.0.113.200 made 11 failed login requests to web-01 in about 2 minutes.",
+      "claim_type": "observation",
+      "evidence_event_ids": [
+        "E501",
+        "E502",
+        "E503",
+        "E504",
+        "E505",
+        "E506",
+        "E507",
+        "E508",
+        "E509",
+        "E510",
+        "E511"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C2",
+      "statement": "The IP has an abuse score of 100 from 311 reports.",
+      "claim_type": "observation",
+      "evidence_event_ids": [
+        "T1"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C3",
+      "statement": "No login from this IP succeeded.",
+      "claim_type": "observation",
+      "evidence_event_ids": [
+        "E501",
+        "E502",
+        "E503",
+        "E504",
+        "E505",
+        "E506",
+        "E507",
+        "E508",
+        "E509",
+        "E510",
+        "E511"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C4",
+      "statement": "This is an automated password-guessing attempt.",
+      "claim_type": "inference",
+      "evidence_event_ids": [
+        "E501",
+        "T1"
+      ],
+      "contradicting_event_ids": []
+    }
+  ],
+  "unknowns": [
+    "Whether the same actor is using other IPs"
+  ],
+  "proposed_action": {
+    "action_type": "block_ip",
+    "target": "203.0.113.200",
+    "reason": "Active brute force from a known scanner.",
+    "expected_benefit": "Stops the guessing before an account is compromised.",
+    "possible_impact": "None expected; no legitimate traffic seen from this IP.",
+    "reversible": true
+  }
+}

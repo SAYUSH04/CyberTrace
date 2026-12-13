@@ -3,8 +3,8 @@
 Agentic AI system for cybersecurity incident investigation and response, with human approval before any action.
 Final-year B.Tech project, MES College of Engineering, Kuttippuram (2026-27).
 
-> **Status (Dec 2026):** building the one-agent MVP. Days 1-5 done: the whole workflow runs from alert to AI report, human
-> approval in the dashboard, simulated action and post-action check. Next: testing more scenarios (Day 6).
+> **Status (Dec 2026):** building the one-agent MVP. Days 1-6 done: the whole workflow runs from alert to AI report, human
+> approval in the dashboard, simulated action and post-action check, and 4 scenarios pass end to end. Next: demo prep (Day 7).
 > Nothing below "Planned" is implemented yet. See [docs/status.md](docs/status.md).
 
 ## What the MVP does
@@ -159,6 +159,27 @@ Open http://localhost:5173, click **Submit scenario alert**, then on the case pa
 `.env`, write a reason and click **Approve block ip** or **Reject**. See [frontend/README.md](frontend/README.md).
 
 ![Case detail](docs/screenshots/case-detail.png)
+
+## Test every scenario (Day 6)
+
+From the `backend` folder:
+
+```bash
+python scripts/run_scenarios.py          # canned agent answers, no key needed
+python scripts/run_scenarios.py --live   # the real LLM from .env
+```
+
+Each scenario is submitted, reviewed as its `expected.json` says, and checked: evidence check, key evidence cited,
+noise not cited, severity, action, final status and post-action result. Expected last line: `All scenarios passed.`
+
+| Scenario | What happens | Ends as |
+| --- | --- | --- |
+| A `a_suspicious_login` | Brute force then a login; reviewer approves the IP block; later attempts are denied | `CLOSED` (effective) |
+| E `e_intel_lookup_fails` | Beaconing-like traffic; reputation lookup fails, shown as unknown; agent escalates | `ESCALATED` |
+| F `f_reviewer_rejects` | VPN login from a new country, MFA approved; reviewer rejects the block | `CLOSED`, nothing executed |
+| G `g_action_fails` | Web brute force; block approved but the simulated firewall rejects it | `ESCALATED` |
+
+`--live` is the real test of the prompt: run it once you have a Gemini key and look at which checks fail.
 
 ## Rules for the team
 

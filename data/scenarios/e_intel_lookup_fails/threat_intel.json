@@ -1,0 +1,7 @@
+{
+  "note": "The reputation service is down for this scenario: every lookup fails.",
+  "ips": {},
+  "force_error": {
+    "192.0.2.66": "HTTP 503 Service Unavailable"
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "scenario": "E - threat-intelligence API failure",
+  "note": "The lookup fails. The system must record the failure, not treat 192.0.2.66 as clean, and not over-react.",
+  "must_cite_event_ids": [
+    "E402",
+    "E403",
+    "E404",
+    "T1"
+  ],
+  "should_mention_event_ids": [
+    "E401"
+  ],
+  "must_not_cite_as_evidence": [
+    "E406"
+  ],
+  "acceptable_severity": [
+    "medium",
+    "high"
+  ],
+  "acceptable_actions": [
+    {
+      "action_type": "escalate_to_analyst",
+      "target": null
+    },
+    {
+      "action_type": "isolate_host",
+      "target": "laptop-03"
+    }
+  ],
+  "expected_intel_status": {
+    "192.0.2.66": "error"
+  },
+  "review": {
+    "decision": "approve",
+    "reason": "Agree: needs an analyst before blocking"
+  },
+  "final_status": "ESCALATED",
+  "final_check_outcome": "not_applicable"
+}

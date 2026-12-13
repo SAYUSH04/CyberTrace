@@ -78,7 +78,17 @@ export function CaseDetail({ id, back }: { id: string; back: () => void }) {
             {c.action_result && <li><Tag tone={c.action_result.status === 'succeeded' ? 'good' : 'bad'}>action {c.action_result.status}</Tag> {c.action_result.detail}</li>}
             {c.post_action_check && (
               <li><Tag tone={CHECK_TONE[c.post_action_check.outcome]}>{c.post_action_check.outcome.replace('_', ' ')}</Tag> {c.post_action_check.explanation}
-                {' '}<Ids ids={c.post_action_check.evidence_event_ids} highlight={highlight} /></li>
+                {' '}<Ids ids={c.post_action_check.evidence_event_ids} highlight={highlight} />
+                {c.post_action_check.evidence_events.length > 0 && (
+                  <ul className="plain after-events">
+                    {c.post_action_check.evidence_events.map(e => (
+                      <li key={e.event_id} id={`ev-${e.event_id}`} className={focus === e.event_id ? 'focus' : ''}>
+                        <code>{e.event_id}</code> {formatTime(e.timestamp)} &middot; {e.event_type} {e.outcome}
+                        {e.source_ip && <> from <code>{e.source_ip}</code></>} &middot; {e.message}
+                      </li>
+                    ))}
+                  </ul>
+                )}</li>
             )}
           </ul>
         </section>
