@@ -14,11 +14,13 @@ Only mark something **Done** when it is implemented and tested.
 | 6 | Scenarios A, F (reject) and broken lookup pass | Done: A, E, F, G pass with canned answers; not yet run with real Gemini |
 | 7 | README, demo script, rehearsal | Done: fresh-clone check, SETUP.md, DEMO.md, demo_setup.py. Team rehearsal still to do |
 | 8 | Close the gaps found in the review against the knowledge file | Done: Gemini timeout, scenarios C, D, H, request more evidence / escalate, CI. Real Gemini run still to do |
+| 9 | Fix the first live Gemini run | Done: schema sent as JSON Schema (400 fix), retries + fallback model for 503/429, `--pause` in live runs. Waiting for the team's re-run |
 
 ## Change log
 
 | Date | Change |
 | --- | --- |
+| 2026-12-13 | Day 9: first live Gemini run (team, in Codespaces) showed 400 "Unknown name additional_properties" and 503 UNAVAILABLE; schema now sent with response_json_schema; 503/429/500/504 retried (2 s, 4 s, 8 s) then GEMINI_FALLBACK_MODEL; check_gemini.py uses the app's client; run_scenarios --live pauses 10 s between scenarios and shows the model; 133 tests passing |
 | 2026-12-13 | Day 8: Gemini timeout (GEMINI_TIMEOUT_SECONDS, no double wait); reviewer can escalate or request more evidence (re-analysis with the question); evidence check also rejects invented users/hosts/IPs and warns about prompt injection and high confidence despite contradictions; unavailable log sources recorded and given to the agent; scenarios C (incomplete evidence), D (contradictory evidence), H (prompt injection); GitHub Actions CI; 127 tests passing |
 | 2026-12-13 | Day 7: fresh-clone check passed; docs/SETUP.md (Windows + Mac, common errors), docs/DEMO.md (5-minute script, recovery, likely questions), scripts/demo_setup.py; placeholder Gemini key now counts as missing; 100 tests passing |
 | 2026-12-13 | Day 6: scenarios E (lookup fails), F (reviewer rejects), G (action fails); scenario runner script and end-to-end test; fixed: approved escalation closed the case, unexpected agent errors left cases stuck in ANALYSING, post-action events were not kept with the case; 99 tests passing |

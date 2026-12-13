@@ -25,6 +25,7 @@ class ScenarioReport:
     scenario: str
     case_id: str | None = None
     final_status: str | None = None
+    model: str | None = None  # which LLM answered (useful when a fallback model was used)
     checks: list[Check] = field(default_factory=list)
 
     @property
@@ -45,6 +46,7 @@ def run_scenario(client: TestClient, name: str) -> ScenarioReport:
     if r.status_code != 201:
         return report
     report.case_id = case["case_id"]
+    report.model = case.get("agent_model")
     report.add("reached NEEDS_REVIEW", case["status"] == "NEEDS_REVIEW", case["status"])
     result = case.get("agent_result")
     if not result:

@@ -20,6 +20,10 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-2.5-flash"
     # Day 8: give up on a Gemini call after this many seconds so a slow answer can't hang the dashboard.
     gemini_timeout_seconds: float = 60.0
+    # Day 9 (first live run): retry "busy" answers (503, 429) this many times, waiting 2 s, 4 s, 8 s...
+    gemini_max_retries: int = 3
+    # Then try this model instead (empty = no fallback). A lighter model is less often overloaded.
+    gemini_fallback_model: str = "gemini-2.5-flash-lite"
 
     database_url: str = f"sqlite:///{REPO_ROOT / 'cybertrace.db'}"
     scenarios_dir: Path = REPO_ROOT / "data" / "scenarios"
