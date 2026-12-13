@@ -3,8 +3,10 @@
 Agentic AI system for cybersecurity incident investigation and response, with human approval before any action.
 Final-year B.Tech project, MES College of Engineering, Kuttippuram (2026-27).
 
-> **Status (Dec 2026):** building the one-agent MVP. Days 1-6 done: the whole workflow runs from alert to AI report, human
-> approval in the dashboard, simulated action and post-action check, and 4 scenarios pass end to end. Next: demo prep (Day 7).
+> **Status (Dec 2026):** the one-agent MVP is complete: alert, AI report, evidence check, human approval in the dashboard,
+> simulated action and post-action check, with 4 scenarios passing end to end. Not yet tested with a real Gemini key.
+>
+> **New here?** Follow [docs/SETUP.md](docs/SETUP.md). **Presenting?** Use [docs/DEMO.md](docs/DEMO.md).
 > Nothing below "Planned" is implemented yet. See [docs/status.md](docs/status.md).
 
 ## What the MVP does
@@ -41,6 +43,8 @@ five (triage, investigation, correlation, verifier, reporting) to reduce halluci
 
 ## Setup (first time)
 
+The full guide with Windows and Mac steps and fixes for common errors is [docs/SETUP.md](docs/SETUP.md). Short version:
+
 You need **Python 3.11 or newer** and **Git**. Node.js 20+ is needed from Day 5.
 
 ```bash
@@ -69,7 +73,7 @@ Run these from the `backend` folder:
 
 ```bash
 cd backend
-pytest                              # expected: all tests pass
+pytest                              # expected: 100 passed
 ruff check .                        # expected: All checks passed!
 python scripts/check_scenarios.py   # expected: OK    a_suspicious_login: 12 events, 3 post-action events
 python scripts/check_gemini.py      # expected: OK  model=... and a small JSON answer
@@ -180,6 +184,16 @@ noise not cited, severity, action, final status and post-action result. Expected
 | G `g_action_fails` | Web brute force; block approved but the simulated firewall rejects it | `ESCALATED` |
 
 `--live` is the real test of the prompt: run it once you have a Gemini key and look at which checks fail.
+
+## Prepare a demo (Day 7)
+
+With uvicorn stopped, from `backend`:
+
+```bash
+python scripts/demo_setup.py --reset    # fresh database with one waiting case per scenario
+```
+
+Then start the backend and dashboard and follow [docs/DEMO.md](docs/DEMO.md).
 
 ## Rules for the team
 

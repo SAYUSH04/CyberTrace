@@ -33,3 +33,9 @@ def test_fake_provider_without_canned_answer_is_a_clear_llm_error(monkeypatch):
                 log_source="no_such_scenario", created_at=now, updated_at=now)
     with pytest.raises(LLMError, match="fake_agent_output.json"):
         llm_provider.default_llm_for_case(case)
+
+
+def test_placeholder_key_counts_as_missing():
+    assert Settings(gemini_api_key="your-gemini-api-key-here").gemini_api_key == ""
+    with pytest.raises(LLMError, match="GEMINI_API_KEY"):
+        get_llm(Settings(llm_provider="gemini", gemini_api_key="your-gemini-api-key-here"))

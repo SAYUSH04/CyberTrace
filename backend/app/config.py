@@ -5,6 +5,7 @@ Never put real keys in code. Copy .env.example to .env and fill it in.
 
 from pathlib import Path
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -26,6 +27,13 @@ class Settings(BaseSettings):
     # MVP only: one reviewer account. Replaced by real users and roles later.
     reviewer_username: str = "reviewer"
     reviewer_password: str = "change-me"
+
+    @field_validator("gemini_api_key")
+    @classmethod
+    def _ignore_placeholder(cls, value: str) -> str:
+        # Found on Day 7: the placeholder from .env.example was sent to Google as if it were a key.
+        value = value.strip()
+        return "" if value.startswith("your-") else value
 
 
 settings = Settings()
