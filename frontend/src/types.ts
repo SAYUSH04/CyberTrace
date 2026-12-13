@@ -65,7 +65,7 @@ export interface Case {
   action_result: { action_type: ActionType; target: string | null; status: 'succeeded' | 'failed'
     simulated: boolean; detail: string; executed_at: string } | null
   post_action_check: { outcome: 'effective' | 'not_effective' | 'inconclusive' | 'not_applicable'
-    explanation: string; evidence_event_ids: string[]; checked_at: string } | null
+    explanation: string; evidence_event_ids: string[]; evidence_events: NormalisedEvent[]; checked_at: string } | null
   error: string | null; created_at: string; updated_at: string
 }
 

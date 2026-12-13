@@ -7,6 +7,7 @@ from pydantic import Field
 
 from .agent_result import ActionType
 from .common import StrictModel
+from .event import NormalisedEvent
 
 
 class PolicyDecision(StrictModel):
@@ -39,4 +40,5 @@ class PostActionCheck(StrictModel):
     outcome: CheckOutcome
     explanation: str
     evidence_event_ids: list[str] = Field(default_factory=list)
+    evidence_events: list[NormalisedEvent] = Field(default_factory=list, description="Copies of those events, kept with the case")
     checked_at: datetime

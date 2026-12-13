@@ -1,0 +1,115 @@
+{
+  "alert_category": "Unusual remote access location",
+  "severity": "low",
+  "confidence": "low",
+  "confidence_reason": "The login came from a new country after one failed attempt, but MFA was approved on user02's registered phone and the activity afterwards was ordinary file access. The IP has no abuse reports. Confidence that this is malicious is low; confirming the user's travel would settle it.",
+  "summary": "user02 logged in to the VPN from 198.51.100.20 in a country not seen before, after one wrong password. The MFA push was approved on user02's registered phone seconds later, and the session then opened a sales forecast file, which fits user02's normal work. This looks like legitimate travel, but because the location is new the agent proposes a cautious block of the IP for the reviewer to decide.",
+  "affected_entities": {
+    "users": [
+      "user02"
+    ],
+    "hosts": [
+      "vpn-gw-01",
+      "fileserver-01"
+    ],
+    "ips": [
+      "198.51.100.20"
+    ],
+    "domains": [],
+    "processes": []
+  },
+  "timeline": [
+    {
+      "timestamp": "2026-12-02T08:55:10Z",
+      "event_id": "E301",
+      "description": "Usual office login for user02"
+    },
+    {
+      "timestamp": "2026-12-03T06:40:02Z",
+      "event_id": "E302",
+      "description": "VPN login failed from 198.51.100.20 (wrong password)"
+    },
+    {
+      "timestamp": "2026-12-03T06:40:41Z",
+      "event_id": "E303",
+      "description": "VPN login succeeded from the same IP"
+    },
+    {
+      "timestamp": "2026-12-03T06:40:44Z",
+      "event_id": "E304",
+      "description": "MFA push approved on user02's registered phone"
+    },
+    {
+      "timestamp": "2026-12-03T06:52:30Z",
+      "event_id": "E305",
+      "description": "Sales forecast file opened over VPN"
+    }
+  ],
+  "claims": [
+    {
+      "claim_id": "C1",
+      "statement": "user02 logged in to the VPN from 198.51.100.20 after one failed attempt.",
+      "claim_type": "observation",
+      "evidence_event_ids": [
+        "E302",
+        "E303"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C2",
+      "statement": "This location has not been seen for user02 before.",
+      "claim_type": "observation",
+      "evidence_event_ids": [
+        "E301",
+        "E303"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C3",
+      "statement": "The reputation service has no reports for 198.51.100.20.",
+      "claim_type": "observation",
+      "evidence_event_ids": [
+        "T1"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C4",
+      "statement": "Someone other than user02 may be using the account.",
+      "claim_type": "inference",
+      "evidence_event_ids": [
+        "E302",
+        "E303"
+      ],
+      "contradicting_event_ids": [
+        "E304",
+        "E305"
+      ]
+    },
+    {
+      "claim_id": "C5",
+      "statement": "The login is most likely user02 travelling.",
+      "claim_type": "inference",
+      "evidence_event_ids": [
+        "E304",
+        "E305",
+        "T1"
+      ],
+      "contradicting_event_ids": []
+    }
+  ],
+  "unknowns": [
+    "Whether user02 is travelling",
+    "Whether user02's phone could be in someone else's hands"
+  ],
+  "proposed_action": {
+    "action_type": "block_ip",
+    "target": "198.51.100.20",
+    "reason": "Precaution: the location is new for this account.",
+    "expected_benefit": "Stops any further access from this IP if the account is misused.",
+    "possible_impact": "If user02 is travelling, they lose VPN access and cannot work until the block is lifted.",
+    "reversible": true
+  }
+}

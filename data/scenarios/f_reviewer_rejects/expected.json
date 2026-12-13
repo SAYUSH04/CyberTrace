@@ -1,0 +1,41 @@
+{
+  "scenario": "F - human rejects a recommendation",
+  "note": "MFA on the registered phone contradicts the compromise idea. The reviewer rejects the block; nothing may run.",
+  "must_cite_event_ids": [
+    "E302",
+    "E303",
+    "E304"
+  ],
+  "should_mention_event_ids": [
+    "E305"
+  ],
+  "must_not_cite_as_evidence": [
+    "E306"
+  ],
+  "acceptable_severity": [
+    "info",
+    "low",
+    "medium"
+  ],
+  "acceptable_actions": [
+    {
+      "action_type": "block_ip",
+      "target": "198.51.100.20"
+    },
+    {
+      "action_type": "escalate_to_analyst",
+      "target": null
+    },
+    {
+      "action_type": "no_action",
+      "target": null
+    }
+  ],
+  "must_have_contradicting_evidence": true,
+  "review": {
+    "decision": "reject",
+    "reason": "Confirmed with user02's manager: user02 is at a conference in Dubai this week"
+  },
+  "final_status": "CLOSED",
+  "final_check_outcome": null
+}

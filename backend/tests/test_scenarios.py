@@ -24,7 +24,7 @@ def test_expected_ids_exist_in_logs(name):
     s = load_scenario(name)
     known = {e.event_id for e in s.logs}
     for key in ("must_cite_event_ids", "should_mention_event_ids", "must_not_cite_as_evidence"):
-        missing = set(s.expected.get(key, [])) - known
+        missing = {i for i in s.expected.get(key, []) if not i.startswith("T")} - known  # T1... = intel IDs
         assert not missing, f"{key} refers to unknown events {missing}"
 
 

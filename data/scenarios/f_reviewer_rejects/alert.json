@@ -1,0 +1,19 @@
+{
+  "alert_id": "SIEM-F-0001",
+  "source": "simulated_siem",
+  "rule_name": "VPN login from new country",
+  "description": "user02 logged in to the VPN from 198.51.100.20 (country AE), never seen for this user, after one failed attempt.",
+  "timestamp": "2026-12-03T06:41:00Z",
+  "severity": "medium",
+  "user": "user02",
+  "host": "vpn-gw-01",
+  "source_ip": "198.51.100.20",
+  "raw": {
+    "rule_id": "VPN-GEO-002",
+    "matched_events": [
+      "E302",
+      "E303"
+    ],
+    "country": "AE"
+  }
+}

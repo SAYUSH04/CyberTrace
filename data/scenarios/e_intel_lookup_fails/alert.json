@@ -1,0 +1,20 @@
+{
+  "alert_id": "SIEM-E-0001",
+  "source": "simulated_siem",
+  "rule_name": "Periodic outbound connection to rare destination",
+  "description": "laptop-03 connected to 192.0.2.66:8443 three times at 5-minute intervals shortly after a new program ran.",
+  "timestamp": "2026-12-02T11:12:30Z",
+  "severity": "medium",
+  "user": "user05",
+  "host": "laptop-03",
+  "source_ip": "10.0.0.45",
+  "raw": {
+    "rule_id": "NET-BEACON-004",
+    "matched_events": [
+      "E402",
+      "E403",
+      "E404"
+    ],
+    "destination": "192.0.2.66:8443"
+  }
+}

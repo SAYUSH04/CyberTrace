@@ -24,6 +24,7 @@ from ..response.verify import verify_action
 from ..scenarios import load_scenario
 from ..schemas import (
     ActionStatus,
+    ActionType,
     Case,
     CaseStatus,
     CheckOutcome,
@@ -85,6 +86,8 @@ def analyse_case(session: Session, case: Case, llm_for_case: LLMForCase) -> Case
             check = check_evidence(run.result, case.alert, events, intel)
     except (LLMError, AgentError) as exc:
         return _fail(session, case, f"the agent could not produce a valid answer: {exc}")
+    except Exception as exc:  # found in Day 6: an unexpected error left the case stuck in ANALYSING
+        return _fail(session, case, f"unexpected error in the agent stage: {type(exc).__name__}: {exc}")
 
     repo.add_audit(session, case.case_id, "evidence_check",
                    "Evidence check passed" if check.valid else
@@ -150,4 +153,7 @@ def _respond(session: Session, case: Case) -> Case:
     if check.outcome == CheckOutcome.NOT_EFFECTIVE:
         return repo.update_case(session, case, CaseStatus.ESCALATED,
                                 message="Escalated: the action did not stop the activity")
+    if action.action_type == ActionType.ESCALATE_TO_ANALYST:
+        # Found in scenario E: an approved escalation used to end CLOSED, hiding that an analyst still owns it.
+        return repo.update_case(session, case, CaseStatus.ESCALATED, message="Escalated to an analyst as approved")
     return repo.update_case(session, case, CaseStatus.CLOSED, message=f"Closed: post-action check {check.outcome.value}")

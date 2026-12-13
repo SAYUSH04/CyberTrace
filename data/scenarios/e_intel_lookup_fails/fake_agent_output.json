@@ -1,0 +1,116 @@
+{
+  "alert_category": "Possible command-and-control beaconing",
+  "severity": "medium",
+  "confidence": "low",
+  "confidence_reason": "Three outbound connections to 192.0.2.66 on port 8443 at regular 5-minute intervals started minutes after an unknown program from the Downloads folder ran. Confidence is low because the reputation lookup for 192.0.2.66 failed, so it is unknown whether the destination is malicious, and nothing shows what the program does. A successful reputation lookup or a file hash check would change it.",
+  "summary": "Shortly after user05 ran invoice_viewer.exe from the Downloads folder (opened from Outlook), laptop-03 made three outbound TLS connections to 192.0.2.66:8443 exactly 5 minutes apart. Regular timing to a rare port can mean beaconing, but the destination's reputation could not be checked because the lookup failed. The case needs an analyst to examine the program and the destination before any blocking.",
+  "affected_entities": {
+    "users": [
+      "user05"
+    ],
+    "hosts": [
+      "laptop-03"
+    ],
+    "ips": [
+      "192.0.2.66"
+    ],
+    "domains": [],
+    "processes": [
+      "invoice_viewer.exe"
+    ]
+  },
+  "timeline": [
+    {
+      "timestamp": "2026-12-02T09:01:02Z",
+      "event_id": "E405",
+      "description": "user05 logs in normally"
+    },
+    {
+      "timestamp": "2026-12-02T10:58:40Z",
+      "event_id": "E401",
+      "description": "invoice_viewer.exe starts from Downloads, parent outlook.exe"
+    },
+    {
+      "timestamp": "2026-12-02T11:02:13Z",
+      "event_id": "E402",
+      "description": "First outbound TLS to 192.0.2.66:8443"
+    },
+    {
+      "timestamp": "2026-12-02T11:07:13Z",
+      "event_id": "E403",
+      "description": "Second connection, 5 minutes later"
+    },
+    {
+      "timestamp": "2026-12-02T11:12:14Z",
+      "event_id": "E404",
+      "description": "Third connection, 5 minutes later"
+    }
+  ],
+  "claims": [
+    {
+      "claim_id": "C1",
+      "statement": "laptop-03 connected to 192.0.2.66 on port 8443 three times, 5 minutes apart.",
+      "claim_type": "observation",
+      "evidence_event_ids": [
+        "E402",
+        "E403",
+        "E404"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C2",
+      "statement": "The connections started about 4 minutes after invoice_viewer.exe ran from the Downloads folder, launched by Outlook.",
+      "claim_type": "observation",
+      "evidence_event_ids": [
+        "E401",
+        "E402"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C3",
+      "statement": "The reputation lookup for 192.0.2.66 failed, so its reputation is unknown.",
+      "claim_type": "observation",
+      "evidence_event_ids": [
+        "T1"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C4",
+      "statement": "The regular timing suggests automated beaconing, possibly by invoice_viewer.exe.",
+      "claim_type": "inference",
+      "evidence_event_ids": [
+        "E401",
+        "E402",
+        "E403",
+        "E404"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C5",
+      "statement": "An analyst should inspect invoice_viewer.exe and 192.0.2.66 before any block or isolation.",
+      "claim_type": "recommendation",
+      "evidence_event_ids": [
+        "E401",
+        "T1"
+      ],
+      "contradicting_event_ids": []
+    }
+  ],
+  "unknowns": [
+    "Reputation of 192.0.2.66: the lookup T1 failed (HTTP 503), so it is unknown, not clean",
+    "What invoice_viewer.exe is and whether it is signed",
+    "What data was exchanged in the connections"
+  ],
+  "proposed_action": {
+    "action_type": "escalate_to_analyst",
+    "target": null,
+    "reason": "The evidence is suggestive but the key lookup failed; blocking or isolating on this alone could disrupt a legitimate business tool.",
+    "expected_benefit": "A human examines the program and destination with tools the agent does not have.",
+    "possible_impact": "If this is real beaconing, the connection stays open until the analyst acts.",
+    "reversible": true
+  }
+}

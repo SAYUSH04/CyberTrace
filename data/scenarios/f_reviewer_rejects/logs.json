@@ -1,0 +1,91 @@
+[
+  {
+    "event_id": "E301",
+    "timestamp": "2026-12-02T08:55:10Z",
+    "source": "authentication_log",
+    "event_type": "successful_login",
+    "outcome": "success",
+    "principal": "user02",
+    "asset_id": "laptop-02",
+    "source_ip": "10.0.0.22",
+    "message": "Usual login from office",
+    "raw": {
+      "win_event_id": 4624,
+      "logon_type": 2
+    }
+  },
+  {
+    "event_id": "E302",
+    "timestamp": "2026-12-03T06:40:02Z",
+    "source": "vpn_log",
+    "event_type": "failed_login",
+    "outcome": "failure",
+    "principal": "user02",
+    "asset_id": "vpn-gw-01",
+    "source_ip": "198.51.100.20",
+    "message": "VPN login failed: wrong password",
+    "severity_original": "low",
+    "raw": {
+      "country": "AE",
+      "reason": "bad_password"
+    }
+  },
+  {
+    "event_id": "E303",
+    "timestamp": "2026-12-03T06:40:41Z",
+    "source": "vpn_log",
+    "event_type": "successful_login",
+    "outcome": "success",
+    "principal": "user02",
+    "asset_id": "vpn-gw-01",
+    "source_ip": "198.51.100.20",
+    "message": "VPN login succeeded",
+    "severity_original": "info",
+    "raw": {
+      "country": "AE"
+    }
+  },
+  {
+    "event_id": "E304",
+    "timestamp": "2026-12-03T06:40:44Z",
+    "source": "mfa_log",
+    "event_type": "mfa_challenge",
+    "outcome": "success",
+    "principal": "user02",
+    "asset_id": "vpn-gw-01",
+    "source_ip": "198.51.100.20",
+    "message": "MFA push approved on user02's registered phone",
+    "raw": {
+      "method": "push",
+      "device": "registered-phone-user02"
+    }
+  },
+  {
+    "event_id": "E305",
+    "timestamp": "2026-12-03T06:52:30Z",
+    "source": "application_log",
+    "event_type": "file_access",
+    "outcome": "success",
+    "principal": "user02",
+    "asset_id": "fileserver-01",
+    "source_ip": "10.8.0.14",
+    "message": "Opened Sales/Q4_forecast.xlsx over VPN",
+    "raw": {
+      "share": "Sales"
+    }
+  },
+  {
+    "event_id": "E306",
+    "timestamp": "2026-12-03T06:45:00Z",
+    "source": "authentication_log",
+    "event_type": "successful_login",
+    "outcome": "success",
+    "principal": "user07",
+    "asset_id": "laptop-07",
+    "source_ip": "10.0.0.37",
+    "message": "Unrelated login",
+    "raw": {
+      "win_event_id": 4624
+    }
+  }
+]

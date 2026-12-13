@@ -1,0 +1,6 @@
+{
+  "note": "Make the simulated firewall reject the change, to test what happens when an approved action fails.",
+  "fail_actions": [
+    "block_ip"
+  ]
+}

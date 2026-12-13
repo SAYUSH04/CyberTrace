@@ -1,0 +1,15 @@
+{
+  "alert_id": "SIEM-G-0001",
+  "source": "simulated_siem",
+  "rule_name": "Web login brute force",
+  "description": "More than 10 failed POST /login requests to web-01 from 203.0.113.200 within 2 minutes.",
+  "timestamp": "2026-12-04T22:32:00Z",
+  "severity": "high",
+  "user": null,
+  "host": "web-01",
+  "source_ip": "203.0.113.200",
+  "raw": {
+    "rule_id": "WEB-BRUTE-001",
+    "count": 11
+  }
+}

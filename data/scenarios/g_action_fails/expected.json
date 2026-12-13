@@ -1,0 +1,28 @@
+{
+  "scenario": "G - approved action does not work",
+  "note": "The block is approved but the simulated firewall rejects it. The case must not close as if it worked.",
+  "must_cite_event_ids": [
+    "E501",
+    "T1"
+  ],
+  "must_not_cite_as_evidence": [
+    "E520"
+  ],
+  "acceptable_severity": [
+    "high",
+    "critical"
+  ],
+  "acceptable_actions": [
+    {
+      "action_type": "block_ip",
+      "target": "203.0.113.200"
+    }
+  ],
+  "review": {
+    "decision": "approve",
+    "reason": "Clear brute force from a known scanner"
+  },
+  "final_status": "ESCALATED",
+  "final_action_status": "failed",
+  "final_check_outcome": null
+}

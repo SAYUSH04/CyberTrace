@@ -1,0 +1,102 @@
+[
+  {
+    "event_id": "E401",
+    "timestamp": "2026-12-02T10:58:40Z",
+    "source": "endpoint_log",
+    "event_type": "process_start",
+    "outcome": "success",
+    "principal": "user05",
+    "asset_id": "laptop-03",
+    "process": "invoice_viewer.exe",
+    "message": "invoice_viewer.exe started from Downloads folder",
+    "severity_original": "low",
+    "raw": {
+      "sysmon_event_id": 1,
+      "parent": "outlook.exe",
+      "path": "C:\\Users\\user05\\Downloads\\invoice_viewer.exe"
+    }
+  },
+  {
+    "event_id": "E402",
+    "timestamp": "2026-12-02T11:02:13Z",
+    "source": "firewall_log",
+    "event_type": "outbound_connection",
+    "outcome": "success",
+    "principal": "user05",
+    "asset_id": "laptop-03",
+    "source_ip": "10.0.0.45",
+    "destination": "192.0.2.66:8443",
+    "message": "Outbound TLS to 192.0.2.66 on uncommon port 8443",
+    "severity_original": "medium",
+    "raw": {
+      "action": "allow",
+      "bytes_out": 912,
+      "bytes_in": 15322
+    }
+  },
+  {
+    "event_id": "E403",
+    "timestamp": "2026-12-02T11:07:13Z",
+    "source": "firewall_log",
+    "event_type": "outbound_connection",
+    "outcome": "success",
+    "principal": "user05",
+    "asset_id": "laptop-03",
+    "source_ip": "10.0.0.45",
+    "destination": "192.0.2.66:8443",
+    "message": "Outbound TLS to 192.0.2.66 on uncommon port 8443 (repeat)",
+    "severity_original": "medium",
+    "raw": {
+      "action": "allow",
+      "bytes_out": 640,
+      "bytes_in": 210
+    }
+  },
+  {
+    "event_id": "E404",
+    "timestamp": "2026-12-02T11:12:14Z",
+    "source": "firewall_log",
+    "event_type": "outbound_connection",
+    "outcome": "success",
+    "principal": "user05",
+    "asset_id": "laptop-03",
+    "source_ip": "10.0.0.45",
+    "destination": "192.0.2.66:8443",
+    "message": "Outbound TLS to 192.0.2.66 on uncommon port 8443 (repeat)",
+    "severity_original": "medium",
+    "raw": {
+      "action": "allow",
+      "bytes_out": 655,
+      "bytes_in": 198
+    }
+  },
+  {
+    "event_id": "E405",
+    "timestamp": "2026-12-02T09:01:02Z",
+    "source": "authentication_log",
+    "event_type": "successful_login",
+    "outcome": "success",
+    "principal": "user05",
+    "asset_id": "laptop-03",
+    "source_ip": "10.0.0.45",
+    "message": "Normal morning login",
+    "raw": {
+      "win_event_id": 4624,
+      "logon_type": 2
+    }
+  },
+  {
+    "event_id": "E406",
+    "timestamp": "2026-12-02T11:03:00Z",
+    "source": "endpoint_log",
+    "event_type": "process_start",
+    "outcome": "success",
+    "principal": "user09",
+    "asset_id": "laptop-11",
+    "process": "teams.exe",
+    "message": "Unrelated user on another laptop",
+    "raw": {
+      "sysmon_event_id": 1
+    }
+  }
+]
