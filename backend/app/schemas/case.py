@@ -53,6 +53,7 @@ class EvidenceCheck(StrictModel):
     problems: list[str] = Field(default_factory=list, description="Every failed check, in plain words")
     warnings: list[str] = Field(default_factory=list,
                                 description="Things the reviewer should notice; they do not block approval")
+    flagged_claim_ids: list[str] = Field(default_factory=list, description="Claims with at least one problem")
 
 
 class Case(StrictModel):

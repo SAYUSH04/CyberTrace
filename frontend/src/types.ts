@@ -48,7 +48,7 @@ export interface IntelResult {
 }
 
 export interface EvidenceCheck {
-  valid: boolean; cited_event_ids: string[]; missing_event_ids: string[]; problems: string[]; warnings: string[]
+  valid: boolean; cited_event_ids: string[]; missing_event_ids: string[]; problems: string[]; warnings: string[]; flagged_claim_ids?: string[]
 }
 
 export type DecisionType = 'approve' | 'reject' | 'request_more_evidence' | 'escalate'
