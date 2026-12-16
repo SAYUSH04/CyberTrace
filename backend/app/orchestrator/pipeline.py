@@ -18,8 +18,10 @@ from sqlalchemy.orm import Session
 
 from ..agents.single import AgentError, AgentInput, run_agent
 from ..attack import map_techniques
+from ..config import settings
 from ..db import repository as repo
 from ..evidence import check_evidence
+from ..integrations.wazuh import WAZUH_SOURCE
 from ..lab import LAB_SOURCE
 from ..lab.actions import execute_lab, verify_lab
 from ..llm import LLMClient, LLMError
@@ -193,7 +195,8 @@ def _respond(session: Session, case: Case) -> Case:
         return repo.update_case(session, case, CaseStatus.ESCALATED,
                                 message="Escalated: the approved action is not permitted by policy")
 
-    lab = case.log_source == LAB_SOURCE  # Day 14: a real change inside the Docker lab
+    # Day 14: a real change inside the Docker lab. Day 17: Wazuh cases about the lab server too.
+    lab = case.log_source == LAB_SOURCE or (case.log_source == WAZUH_SOURCE and case.alert.host == settings.lab_host)
     result = execute_lab(action) if lab else execute_simulated(action, case.log_source)
     repo.add_audit(session, case.case_id, "action", result.detail, data=result.model_dump(mode="json"))
     case = case.model_copy(update={"action_result": result})

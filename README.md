@@ -75,7 +75,7 @@ Run these from the `backend` folder:
 
 ```bash
 cd backend
-pytest                              # expected: 251 passed
+pytest                              # expected: 258 passed
 ruff check .                        # expected: All checks passed!
 python scripts/check_scenarios.py   # expected: OK    a_suspicious_login: 12 events, 3 post-action events
 python scripts/check_gemini.py      # expected: OK  model=... and a small JSON answer
@@ -222,6 +222,15 @@ The dashboard's **Attack lab** box opens cases from the lab's real logs. See [do
 - **ATT&CK**: every case lists the techniques its events match (for example `T1110.001` password guessing), each with
   the event IDs that matched. Fixed rules in `backend/app/attack/mapping.py` make the mapping, not the AI, so the
   technique IDs cannot be invented.
+
+## Wazuh SIEM (Day 17)
+
+```bash
+python scripts/lab.py up --wazuh           # the lab plus a real Wazuh 4.14 manager
+python scripts/lab.py demo --kind wazuh    # Wazuh detects the SSH brute force -> case -> approve -> real block
+```
+
+See [docs/WAZUH.md](docs/WAZUH.md).
 
 ## Prepare a demo (Day 7)
 

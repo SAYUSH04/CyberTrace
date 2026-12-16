@@ -78,11 +78,31 @@ def search_lab_logs(query: SearchQuery) -> SearchResult:
                         query=query, events=found, retrieved_at=retrieved_at)
 
 
+def search_wazuh(query: SearchQuery) -> SearchResult:
+    """Day 17: the Wazuh SIEM's alerts as log events."""
+    from ..integrations.wazuh import wazuh_events
+
+    retrieved_at = datetime.now(UTC)
+    try:
+        events = wazuh_events()
+    except Exception as exc:
+        return SearchResult(status=SearchStatus.ERROR, source="wazuh", query=query,
+                            error=f"{type(exc).__name__}: {exc}", retrieved_at=retrieved_at)
+    found = sorted((e for e in events if _matches(e, query)), key=lambda e: e.timestamp)
+    return SearchResult(status=SearchStatus.OK if found else SearchStatus.EMPTY, source="wazuh",
+                        query=query, events=found, retrieved_at=retrieved_at)
+
+
 def search_logs(log_source: str, query: SearchQuery) -> SearchResult:
-    """The lab's real logs for log_source "lab", otherwise the scenario's logs.json."""
+    """The lab's real logs for "lab", Wazuh's alerts for "wazuh", otherwise the scenario's logs.json."""
+    from ..integrations.wazuh import WAZUH_SOURCE
     from ..lab import LAB_SOURCE
 
-    return search_lab_logs(query) if log_source == LAB_SOURCE else search_scenario_logs(log_source, query)
+    if log_source == LAB_SOURCE:
+        return search_lab_logs(query)
+    if log_source == WAZUH_SOURCE:
+        return search_wazuh(query)
+    return search_scenario_logs(log_source, query)
 
 
 def search_scenario_logs(scenario: str, query: SearchQuery, base: Path | None = None) -> SearchResult:

@@ -85,6 +85,10 @@ docker exec ct-lab-target tail -5 /var/log/auth.log       # the real log
 
 With `LLM_PROVIDER=fake`, lab cases use an offline rule-based analyst (`backend/app/lab/analyst.py`) that follows the same rules as the agent. With `LLM_PROVIDER=gemini`, Gemini investigates the real logs.
 
+## Wazuh SIEM (Day 17)
+
+`python scripts/lab.py up --wazuh` adds a real Wazuh SIEM manager. See [WAZUH.md](WAZUH.md).
+
 ## Other commands
 
 | Command | What it does |

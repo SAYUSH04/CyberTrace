@@ -106,4 +106,6 @@ export interface LabStatus {
   running: boolean; error?: string; log_events?: number
   blocked_ips?: string[]; locked_accounts?: string[]; isolated?: boolean; quarantined_files?: string[]
 }
+export interface WazuhStatus { running: boolean; error?: string; alerts?: number; high_level_alerts?: number; min_level?: number }
+export interface WazuhSyncResult { wazuh_alerts: number; case_alerts: number; new_case_ids: string[]; already_open: string[] }
 export interface LabDetectResult { log_events: number; alerts_found: number; new_case_ids: string[]; already_open: string[] }

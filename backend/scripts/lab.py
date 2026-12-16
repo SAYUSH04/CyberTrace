@@ -16,6 +16,9 @@ From the backend folder (venv active, Docker running):
         stolen   guessing, then a successful login      -> disable_account
         malware  stolen password, then a running miner  -> kill_process
         dropper  stolen password, then a file only      -> quarantine_file
+        wazuh    password guessing, detected by the Wazuh SIEM (needs `up --wazuh`) -> block_ip
+    python scripts/lab.py up --wazuh         # also start the Wazuh SIEM manager (Day 17; about 2 GB more RAM)
+    python scripts/lab.py wazuh-sync         # open cases from Wazuh's alerts (same as the dashboard button)
     python scripts/lab.py down               # stop and remove the containers
 
 Everything stays inside the lab's internal Docker network.
@@ -75,6 +78,7 @@ KINDS = {  # demo kind -> (attack succeeds, plant, rule of the case to approve)
     "stolen": (True, None, "LAB-SSH-BRUTE"),
     "malware": (True, "run", "LAB-EXEC-TMP"),
     "dropper": (True, "drop", "LAB-FILE-TMP"),
+    "wazuh": (False, None, "WAZUH"),
 }
 
 
@@ -97,6 +101,30 @@ def detect(client: TestClient) -> list[dict]:
     return cases
 
 
+def wazuh_sync(client: TestClient) -> list[dict]:
+    r = client.post("/api/wazuh/sync")
+    if r.status_code != 200:
+        print(f"Wazuh sync failed: HTTP {r.status_code} {r.text}")
+        return []
+    result = r.json()
+    print(f"Wazuh: {result['wazuh_alerts']} alerts, {result['case_alerts']} worth a case, "
+          f"new cases: {result['new_case_ids'] or 'none'}")
+    cases = [client.get(f"/api/cases/{cid}").json() for cid in result["new_case_ids"]]
+    for c in cases:
+        p = (c.get("agent_result") or {}).get("proposed_action") or {}
+        print(f"  {c['case_id']} {c['status']}: {c['alert']['rule_name']} -> proposes {p.get('action_type')} on {p.get('target')}")
+    return cases
+
+
+def wait_for_wazuh_alert(client: TestClient, seconds: int = 60) -> bool:
+    for _ in range(seconds // 2):
+        status = client.get("/api/wazuh/status").json()
+        if status.get("high_level_alerts"):
+            return True
+        time.sleep(2)
+    return False
+
+
 def demo(client: TestClient, kind: str) -> int:
     succeed, planted, rule = KINDS[kind]
     print("resetting the lab:", ", ".join(reset_lab()))
@@ -106,7 +134,13 @@ def demo(client: TestClient, kind: str) -> int:
         time.sleep(1)
         plant(planted == "drop")
         time.sleep(2)  # let the sensor see it
-    cases = [c for c in detect(client) if c["alert"]["raw"].get("rule_id") == rule]
+    if kind == "wazuh":
+        if not wait_for_wazuh_alert(client):
+            print("Wazuh raised no high-level alert. Is it running? python scripts/lab.py up --wazuh")
+            return 1
+        cases = wazuh_sync(client)
+    else:
+        cases = [c for c in detect(client) if c["alert"]["raw"].get("rule_id") == rule]
     if len(cases) != 1 or cases[0]["status"] != "NEEDS_REVIEW":
         print(f"Expected exactly one {rule} case waiting for review.")
         return 1
@@ -132,20 +166,32 @@ def demo(client: TestClient, kind: str) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=["up", "down", "normal", "attack", "plant", "detect", "status", "reset", "demo"])
+    parser.add_argument("command", choices=["up", "down", "normal", "attack", "plant", "detect", "wazuh-sync", "status",
+                                            "reset", "demo"])
+    parser.add_argument("--wazuh", action="store_true", help="up/down: include the Wazuh SIEM manager")
     parser.add_argument("--succeed", action="store_true", help="attack: the attacker finds the password "
                         "(demo: same as --kind stolen)")
     parser.add_argument("--drop-only", action="store_true", help="plant: copy the file but do not run it")
     parser.add_argument("--kind", choices=list(KINDS), default=None, help="demo: which attack (default guess)")
     args = parser.parse_args()
 
+    profile = ["--profile", "wazuh"] if args.wazuh else []
     if args.command == "up":
-        if compose("up", "-d", "--build"):
+        if compose(*profile, "up", "-d", "--build"):
             return 1
+        if args.wazuh:
+            print("waiting for Wazuh to start (up to 3 minutes)...")
+            for _ in range(90):
+                if "wazuh-analysisd is running" in run(settings.wazuh_container, ["/var/ossec/bin/wazuh-control", "status"]).output:
+                    print("Wazuh is running.")
+                    break
+                time.sleep(2)
+            else:
+                print("Wazuh did not report ready; see: docker logs ct-lab-wazuh")
         print("waiting for the SSH server..." if wait_for_ssh() else "SSH server did not start; see: docker logs ct-lab-target")
         return 0
     if args.command == "down":
-        return compose("down")
+        return compose("--profile", "wazuh", "down")
     try:
         if args.command == "normal":
             normal()
@@ -161,6 +207,9 @@ def main() -> int:
             with TestClient(create_app()) as client:
                 if args.command == "detect":
                     detect(client)
+                    return 0
+                if args.command == "wazuh-sync":
+                    wazuh_sync(client)
                     return 0
                 return demo(client, args.kind or ("stolen" if args.succeed else "guess"))
     except LabUnavailable as exc:

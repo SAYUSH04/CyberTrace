@@ -373,6 +373,11 @@ def reset_lab() -> list[str]:
     on_target("sh", "-c", ": > /var/log/auth.log; : > /var/log/lab-sensor.log")
     done.append("cleared /var/log/auth.log and /var/log/lab-sensor.log")
     run(settings.lab_attacker_container, ["rm", "-f", "/tmp/found_password"])
+    try:  # Day 17: the optional Wazuh manager keeps its own copy of the alerts
+        if run(settings.wazuh_container, ["sh", "-c", ": > /var/ossec/logs/alerts/alerts.json"]).ok:
+            done.append("cleared Wazuh's alerts.json")
+    except LabUnavailable:
+        pass  # Wazuh is not running: nothing to clear
     return done
 
 
