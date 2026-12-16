@@ -10,7 +10,7 @@ from .agent_result import (
     TimelineEntry,
 )
 from .alert import AlertIn
-from .case import ALLOWED_TRANSITIONS, Case, CaseStatus, EvidenceCheck, can_transition
+from .case import ALLOWED_TRANSITIONS, Case, CaseStatus, EvidenceCheck, ReportVersion, can_transition
 from .common import Entities, Severity
 from .decision import Decision, DecisionIn, DecisionType
 from .event import NormalisedEvent, Outcome
@@ -36,6 +36,7 @@ __all__ = [
     "NormalisedEvent",
     "Outcome",
     "ProposedAction",
+    "ReportVersion",
     "Severity",
     "TimelineEntry",
     "can_transition",

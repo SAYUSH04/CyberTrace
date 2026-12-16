@@ -92,7 +92,8 @@ def test_event_id_format():
 
 def test_decision_must_match_exact_action_and_target():
     proposed = ProposedAction.model_validate(good_result()["proposed_action"])
-    same = DecisionIn(decision="approve", reviewer="r", reason="ok", action_type="block_ip", target="203.0.113.10")
+    same = DecisionIn(decision="approve", reviewer="r", reason="ok", action_type="block_ip", target="203.0.113.10",
+                      report_version=1)
     other_target = same.model_copy(update={"target": "203.0.113.99"})
     other_action = same.model_copy(update={"action_type": ActionType.DISABLE_ACCOUNT})
     assert same.matches(proposed)

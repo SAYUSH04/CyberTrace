@@ -28,6 +28,9 @@ class DecisionIn(StrictModel):
     reason: str = Field(min_length=1, description="Why the reviewer decided this")
     action_type: ActionType = Field(description="Must equal the proposed action")
     target: str | None = Field(default=None, description="Must equal the proposed target")
+    report_version: int = Field(ge=1, description="The report the reviewer read; must be the case's current "
+                                                  "report_version, so a decision never applies to a newer report "
+                                                  "the reviewer has not seen")
 
     def matches(self, proposed: ProposedAction) -> bool:
         return self.action_type == proposed.action_type and self.target == proposed.target

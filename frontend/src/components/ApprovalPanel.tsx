@@ -16,6 +16,7 @@ export function ApprovalPanel({ c, onDone }: { c: Case; onDone: (updated: Case) 
 
   const action = c.agent_result!.proposed_action
   const evidenceOk = c.evidence_check?.valid === true
+  const policyOk = c.policy_precheck?.allowed !== false
 
   async function decide(decision: DecisionType) {
     setError(null)
@@ -26,6 +27,7 @@ export function ApprovalPanel({ c, onDone }: { c: Case; onDone: (updated: Case) 
       const updated = await api.decide(c.case_id, {
         decision, reviewer: username, reason: reason.trim(),
         action_type: action.action_type, target: action.target, // the exact proposed action
+        report_version: c.report_version, // the report on this page; refused if a newer one exists
       }, username, password)
       sessionStorage.setItem(KEY, JSON.stringify({ username, password }))
       onDone(updated)
@@ -46,6 +48,9 @@ export function ApprovalPanel({ c, onDone }: { c: Case; onDone: (updated: Case) 
         <em> Request more evidence</em> sends your reason to the agent as a question and gives you a new report.
         <em> Escalate</em> hands the case to a senior analyst. Neither of those runs any action.
       </p>
+      {!policyOk && (
+        <p className="alert bad">Policy would refuse this action: {c.policy_precheck?.reason}. Reject or escalate instead.</p>
+      )}
       {!evidenceOk && (
         <p className="alert bad">The evidence check failed, so this report cannot be approved. Reject it, or ask for a re-analysis.</p>
       )}
@@ -59,7 +64,7 @@ export function ApprovalPanel({ c, onDone }: { c: Case; onDone: (updated: Case) 
       </label>
       {error && <p className="alert bad">{error}</p>}
       <div className="buttons">
-        <button className="approve" disabled={busy || !evidenceOk} onClick={() => decide('approve')}>
+        <button className="approve" disabled={busy || !evidenceOk || !policyOk} onClick={() => decide('approve')}>
           Approve {ACTION_LABELS[action.action_type].toLowerCase()}
         </button>
         <button className="reject" disabled={busy} onClick={() => decide('reject')}>Reject</button>

@@ -34,6 +34,7 @@ from ..schemas import (
     DecisionIn,
     DecisionType,
     EvidenceCheck,
+    ReportVersion,
 )
 from ..tools.threat_intel import lookup_ips
 
@@ -98,8 +99,22 @@ def analyse_case(session: Session, case: Case, llm_for_case: LLMForCase,
                    "Evidence check passed" if check.valid else
                    "Evidence check FAILED again: approval is blocked until the case is re-analysed",
                    data=check.model_dump(mode="json"))
-    case = case.model_copy(update={"agent_result": run.result, "agent_model": run.model, "evidence_check": check})
-    return repo.update_case(session, case, CaseStatus.NEEDS_REVIEW, message="Report ready for human review")
+
+    # Day 11: check policy now, so the reviewer sees a refusal before approving (it is checked again at execution).
+    precheck = check_policy(run.result.proposed_action)
+    repo.add_audit(session, case.case_id, "policy_precheck",
+                   ("Policy would allow: " if precheck.allowed else "Policy would REFUSE: ") + precheck.reason,
+                   data=precheck.model_dump(mode="json"))
+
+    version = case.report_version + 1
+    repo.add_audit(session, case.case_id, "report", f"Report version {version} ready", actor="agent",
+                   data={"report_version": version, "model": run.model,
+                         "agent_result": run.result.model_dump(mode="json")})  # full report kept for traceability
+    case = case.model_copy(update={"agent_result": run.result, "agent_model": run.model, "evidence_check": check,
+                                   "policy_precheck": precheck, "report_version": version,
+                                   "report_created_at": datetime.now(UTC)})
+    return repo.update_case(session, case, CaseStatus.NEEDS_REVIEW,
+                            message=f"Report version {version} ready for human review")
 
 
 # ---------- decision and response ----------
@@ -107,6 +122,10 @@ def analyse_case(session: Session, case: Case, llm_for_case: LLMForCase,
 def _check_decision(case: Case, decision: DecisionIn) -> None:
     if case.status != CaseStatus.NEEDS_REVIEW:
         raise DecisionRefused(f"case is {case.status.value}, not NEEDS_REVIEW")
+    if decision.report_version != case.report_version:
+        raise DecisionRefused(
+            f"you decided on report version {decision.report_version}, but the case now has version "
+            f"{case.report_version}; reload the case and read the new report first")
     proposed = case.agent_result.proposed_action
     if not decision.matches(proposed):
         raise DecisionRefused(
@@ -115,6 +134,9 @@ def _check_decision(case: Case, decision: DecisionIn) -> None:
     check: EvidenceCheck | None = case.evidence_check
     if decision.decision == DecisionType.APPROVE and not (check and check.valid):
         raise DecisionRefused("the evidence check did not pass, so this report cannot be approved; reject it or re-analyse")
+    if decision.decision == DecisionType.APPROVE and case.policy_precheck and not case.policy_precheck.allowed:
+        raise DecisionRefused(f"policy would refuse this action ({case.policy_precheck.reason}); "
+                              "reject or escalate instead")
 
 
 def decide_case(session: Session, case: Case, decision_in: DecisionIn, reviewer: str,
@@ -138,8 +160,13 @@ def decide_case(session: Session, case: Case, decision_in: DecisionIn, reviewer:
             raise DecisionRefused("re-analysis is not available here")
         repo.add_audit(session, case.case_id, "decision", f"Reviewer asked for more evidence: {decision.reason}",
                        actor=reviewer, data=decision.model_dump(mode="json"))
-        # The old report and its evidence check no longer apply; the agent answers again.
-        case = case.model_copy(update={"agent_result": None, "evidence_check": None, "decision": None})
+        # The old report is kept in report_history; the agent answers again.
+        old = ReportVersion(version=case.report_version, agent_result=case.agent_result, agent_model=case.agent_model,
+                            evidence_check=case.evidence_check, policy_precheck=case.policy_precheck,
+                            created_at=case.report_created_at or decision.decided_at,
+                            replaced_because=f"{reviewer} asked for more evidence: {decision.reason}")
+        case = case.model_copy(update={"agent_result": None, "evidence_check": None, "decision": None,
+                                       "policy_precheck": None, "report_history": [*case.report_history, old]})
         return analyse_case(session, case, llm_for_case, reviewer_request=decision.reason)
 
     case = repo.update_case(session, case, CaseStatus.APPROVED, actor=reviewer, message=f"Approved {detail}")

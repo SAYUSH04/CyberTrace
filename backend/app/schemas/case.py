@@ -56,6 +56,18 @@ class EvidenceCheck(StrictModel):
     flagged_claim_ids: list[str] = Field(default_factory=list, description="Claims with at least one problem")
 
 
+class ReportVersion(StrictModel):
+    """An earlier report, kept when the agent writes a new one (Day 11)."""
+
+    version: int
+    agent_result: AgentResult
+    agent_model: str | None = None
+    evidence_check: EvidenceCheck | None = None
+    policy_precheck: PolicyDecision | None = None
+    created_at: datetime
+    replaced_because: str = Field(description="e.g. the reviewer's request for more evidence")
+
+
 class Case(StrictModel):
     case_id: str
     status: CaseStatus
@@ -68,6 +80,12 @@ class Case(StrictModel):
     agent_result: AgentResult | None = None
     agent_model: str | None = None
     evidence_check: EvidenceCheck | None = None
+    report_version: int = Field(default=0, description="1 for the first report, +1 each time the agent re-analyses")
+    report_created_at: datetime | None = None
+    policy_precheck: PolicyDecision | None = Field(
+        default=None, description="Policy checked as soon as the report is ready, so the reviewer sees a refusal "
+                                  "before approving. Checked again right before execution (policy).")
+    report_history: list[ReportVersion] = Field(default_factory=list, description="Earlier reports, oldest first")
     decision: Decision | None = None
     policy: PolicyDecision | None = None
     action_result: ActionResult | None = None
