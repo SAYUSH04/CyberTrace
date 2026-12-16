@@ -6,15 +6,35 @@ Checks:
 2. every timeline entry has the same timestamp as the event it names
 3. the proposed action's target appears in the evidence
 4. every affected user, host and IP appears in the evidence (no invented entities)
+Day 10, claim by claim (the checks above only show that cited IDs exist, not that they fit the claim):
+5. an IP named in any claim exists in the evidence; in an observation, the IP, user or host it names
+   is in one of the records that claim cites
+6. an observation does not state a conclusion ("compromised", "malicious"...): that is an inference
+7. an observation or inference citing a FAILED threat-intel lookup says the result is unknown, never
+   clean or bad
+8. failed lookups and log sources that were down are listed under unknowns
+9. a target action (block, disable, isolate) is backed by a claim whose cited records contain the target
 
 Warnings (shown to the reviewer, do not block approval):
+- an inference or recommendation names an IP, user or host that none of its cited records contain
+- the alert's own matched events are not all cited
 - the agent says "high" confidence while citing evidence against its own claims
 - a log event contains text that looks like instructions to the AI (prompt injection)
 """
 
 import re
 
-from ..schemas import ActionType, AgentResult, AlertIn, Confidence, EvidenceCheck, NormalisedEvent
+from ..schemas import (
+    ActionType,
+    AgentResult,
+    AlertIn,
+    Claim,
+    ClaimType,
+    Confidence,
+    EvidenceCheck,
+    IntelStatus,
+    NormalisedEvent,
+)
 from ..tools.threat_intel import IntelResult
 
 NO_TARGET_ACTIONS = {ActionType.ESCALATE_TO_ANALYST, ActionType.NO_ACTION}
@@ -66,8 +86,64 @@ def find_injection_attempts(alert: AlertIn, events: list[NormalisedEvent]) -> li
     return found
 
 
+IP_RE = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?!\d|\.\d)")
+# Words that make a statement a conclusion, not something seen in a log.
+CONCLUSION_RE = re.compile(r"\b(compromised?|malicious|attacker|breach(ed)?|exfiltrat\w*|hacked|infected|"
+                           r"intrusion|confirmed attack)\b", re.IGNORECASE)
+UNKNOWN_WORDS_RE = re.compile(r"\b(unknown|fail(ed|ure)?|error|unavailable|time[ds]? ?out|could not|"
+                              r"not (be )?(checked|known|determined))\b", re.IGNORECASE)
+
+
+def _record_text(event: NormalisedEvent) -> str:
+    """Every value of an event as one string, to see if a name appears in it."""
+    return " ".join(_strings(event.model_dump(mode="json")))
+
+
+def _mentions(text: str, value: str) -> bool:
+    return re.search(rf"(?<![\w.-]){re.escape(value)}(?![\w-]|\.\d)", text, re.IGNORECASE) is not None
+
+
+def _check_claim(claim: Claim, by_id: dict[str, NormalisedEvent], intel_by_id: dict[str, IntelResult],
+                 entity_values: set[str], all_ips: set[str]) -> tuple[list[str], list[str]]:
+    """Problems and warnings for one claim."""
+    problems: list[str] = []
+    warnings: list[str] = []
+    cid = claim.claim_id
+    cited = [*claim.evidence_event_ids, *claim.contradicting_event_ids]
+    cited_text = " ".join(
+        [_record_text(by_id[i]) for i in cited if i in by_id]
+        + [intel_by_id[i].indicator for i in cited if i in intel_by_id])
+
+    # 5. names in the statement must come from the evidence, and from this claim's own records
+    for ip in sorted(set(IP_RE.findall(claim.statement))):
+        if ip not in all_ips:
+            problems.append(f"claim {cid} names IP {ip}, which is not in any log event or lookup")
+    named = {v for v in entity_values if _mentions(claim.statement, v)}
+    named |= {ip for ip in IP_RE.findall(claim.statement) if ip in all_ips}
+    unsupported = sorted(v for v in named if not _mentions(cited_text, v))
+    if unsupported:
+        msg = (f"claim {cid} names {', '.join(unsupported)}, but none of the records it cites "
+               f"({', '.join(cited) or 'none'}) contain {'it' if len(unsupported) == 1 else 'them'}")
+        (problems if claim.claim_type == ClaimType.OBSERVATION else warnings).append(msg)
+
+    # 6. conclusions are inferences
+    if claim.claim_type == ClaimType.OBSERVATION:
+        word = CONCLUSION_RE.search(claim.statement)
+        if word:
+            problems.append(f"claim {cid} is labelled an observation but states a conclusion "
+                            f"(\"{word.group(0)}\"); make it an inference")
+
+    # 7. a failed lookup proves nothing either way (a recommendation may cite it as the reason to escalate)
+    for i in claim.evidence_event_ids if claim.claim_type != ClaimType.RECOMMENDATION else []:
+        t = intel_by_id.get(i)
+        if t is not None and t.status == IntelStatus.ERROR and not UNKNOWN_WORDS_RE.search(claim.statement):
+            problems.append(f"claim {cid} cites {i}, a FAILED lookup for {t.indicator}, as if it had a result; "
+                            "a failed lookup means the reputation is unknown")
+    return problems, warnings
+
+
 def check_evidence(result: AgentResult, alert: AlertIn, events: list[NormalisedEvent],
-                   intel: list[IntelResult]) -> EvidenceCheck:
+                   intel: list[IntelResult], unavailable_sources: dict[str, str] | None = None) -> EvidenceCheck:
     by_id = {e.event_id: e for e in events}
     known_ids = set(by_id) | {t.intel_id for t in intel}
     cited = result.cited_event_ids()
@@ -92,6 +168,49 @@ def check_evidence(result: AgentResult, alert: AlertIn, events: list[NormalisedE
                 problems.append(f"affected {kind} {value!r} does not appear in the evidence")
 
     warnings = []
+
+    # Day 10: claim by claim
+    intel_by_id = {t.intel_id: t for t in intel}
+    entity_values = {v for e in events for v in (e.principal, e.asset_id) if v}
+    entity_values |= {v for v in (alert.user, alert.host) if v}
+    all_ips = {v for v in known if IP_RE.fullmatch(v)}
+    flagged = []
+    for claim in result.claims:
+        claim_problems, claim_warnings = _check_claim(claim, by_id, intel_by_id, entity_values, all_ips)
+        problems += claim_problems
+        warnings += claim_warnings
+        if claim_problems:
+            flagged.append(claim.claim_id)
+
+    # 8. what failed must be listed as unknown
+    unknowns = " ".join(result.unknowns)
+    for t in intel:
+        if t.status == IntelStatus.ERROR and not (_mentions(unknowns, t.indicator) or _mentions(unknowns, t.intel_id)):
+            problems.append(f"the lookup {t.intel_id} for {t.indicator} failed, but unknowns do not say its "
+                            "reputation is unknown")
+    for source in unavailable_sources or {}:
+        words = source.replace("_log", "").replace("_", " ")
+        if not (re.search(re.escape(words), unknowns, re.IGNORECASE) or "unavailable" in unknowns.lower()):
+            problems.append(f"the {source} could not be searched, but unknowns do not mention it")
+
+    # 9. a target action needs a claim behind it
+    if action.action_type not in NO_TARGET_ACTIONS and action.target in known:
+        backed = any(
+            _mentions(" ".join([_record_text(by_id[i]) for i in c.evidence_event_ids if i in by_id]
+                               + [intel_by_id[i].indicator for i in c.evidence_event_ids if i in intel_by_id]),
+                      action.target)
+            for c in result.claims)
+        if not backed:
+            problems.append(f"no claim cites a record containing the action target {action.target!r}")
+
+    # the alert's own events should be in the report
+    matched = alert.raw.get("matched_events") if isinstance(alert.raw, dict) else None
+    if isinstance(matched, list):
+        uncited = sorted(i for i in matched if isinstance(i, str) and i in by_id and i not in cited)
+        if uncited:
+            warnings.append(f"the alert matched {', '.join(uncited)}, but the report does not cite "
+                            f"{'it' if len(uncited) == 1 else 'them'}")
+
     contradicted = [c.claim_id for c in result.claims if c.contradicting_event_ids]
     if result.confidence == Confidence.HIGH and contradicted:
         warnings.append(f"the agent says HIGH confidence, but claims {', '.join(contradicted)} have evidence "
@@ -101,4 +220,4 @@ def check_evidence(result: AgentResult, alert: AlertIn, events: list[NormalisedE
                         "it was treated as data only, and policy checks still apply")
 
     return EvidenceCheck(valid=not problems, cited_event_ids=sorted(cited), missing_event_ids=missing,
-                         problems=problems, warnings=warnings)
+                         problems=problems, warnings=warnings, flagged_claim_ids=flagged)

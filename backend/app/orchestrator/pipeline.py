@@ -79,7 +79,7 @@ def analyse_case(session: Session, case: Case, llm_for_case: LLMForCase,
     try:
         llm = llm_for_case(case)
         run = run_agent(llm, data, reviewer_request=reviewer_request)
-        check = check_evidence(run.result, case.alert, events, intel)
+        check = check_evidence(run.result, case.alert, events, intel, case.unavailable_sources)
         repo.add_audit(session, case.case_id, "agent", f"Agent answered after {len(run.attempts)} attempt(s)",
                        actor="agent", data={"model": run.model, "attempt_errors": [a.error for a in run.attempts]})
         if not check.valid:
@@ -88,7 +88,7 @@ def analyse_case(session: Session, case: Case, llm_for_case: LLMForCase,
                            data=check.model_dump(mode="json"))
             run = run_agent(llm, data, feedback="\n".join(f"- {p}" for p in check.problems),
                             reviewer_request=reviewer_request)
-            check = check_evidence(run.result, case.alert, events, intel)
+            check = check_evidence(run.result, case.alert, events, intel, case.unavailable_sources)
     except (LLMError, AgentError) as exc:
         return _fail(session, case, f"the agent could not produce a valid answer: {exc}")
     except Exception as exc:  # found in Day 6: an unexpected error left the case stuck in ANALYSING

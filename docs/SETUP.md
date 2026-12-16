@@ -5,6 +5,8 @@ Every command goes into a **terminal**:
 
 - **Windows:** open **PowerShell** (Start menu, type "PowerShell").
 - **Mac:** open **Terminal** (Spotlight, type "Terminal").
+- **Windows with WSL (Ubuntu)**, which the team uses from Dec 16: see [WSL (Ubuntu) on Windows](#wsl-ubuntu-on-windows)
+  below, then use the Mac/Linux commands everywhere.
 
 Lines starting with `#` are comments: don't type them.
 
@@ -86,7 +88,7 @@ automatically (leave `GEMINI_API_KEY` out of `.env`, or leave the placeholder th
 
 ```bash
 cd backend
-pytest                                # expected: 133 passed
+pytest                                # expected: 144 passed
 ruff check .                          # expected: All checks passed!
 python scripts/run_scenarios.py       # expected last line: All scenarios passed.
 python scripts/check_gemini.py        # only with a key: OK  model=...
@@ -136,10 +138,46 @@ Open http://localhost:5173 in the browser.
 
 To stop either one, click its terminal and press `Ctrl + C`.
 
+## WSL (Ubuntu) on Windows
+
+WSL runs a real Linux terminal inside Windows, so every command in this guide works as written for Mac/Linux.
+
+**Once, in PowerShell as administrator:** `wsl --install -d Ubuntu`, restart, then open **Ubuntu** from the Start
+menu and pick a username and password.
+
+**Once, in the Ubuntu terminal:**
+
+```bash
+sudo apt update && sudo apt install -y git python3 python3-venv python3-pip
+# Node 22 (the dashboard needs Node 20.19 or newer; Ubuntu's own package is too old)
+curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash - && sudo apt install -y nodejs
+python3 --version && node --version          # expected: Python 3.12.x, v22.x
+
+mkdir -p ~/projects && cd ~/projects
+git clone https://github.com/SAYUSH04/CyberTrace.git
+cd CyberTrace
+python3 -m venv .venv
+source .venv/bin/activate                    # the prompt now starts with (.venv)
+pip install -e "backend[dev]"
+cp .env.example .env
+```
+
+**Every time:** open Ubuntu, then `cd ~/projects/CyberTrace && source .venv/bin/activate`.
+
+Tips:
+
+- Keep the project in `~/projects` (the Linux side). Under `/mnt/c/...` everything runs several times slower.
+- Edit files with VS Code: install the **WSL** extension, then run `code .` in the project folder.
+- The browser on Windows opens http://localhost:5173 and http://127.0.0.1:8000/docs as usual.
+- `git push` asks for a GitHub login: use a personal access token as the password, or run `gh auth login`
+  after `sudo apt install -y gh`.
+
 ## Common problems
 
 | What you see | What to do |
 | --- | --- |
+| `python: command not found` (WSL) | Use `python3`, or activate the venv first: inside it `python` works |
+| `npm run build` says Node is too old (WSL) | Install Node 22 as in the WSL section, then `node --version` |
 | `python` is not recognized (Windows) | Use `py` instead of `python`, or reinstall Python with **Add python.exe to PATH** ticked |
 | `Activate.ps1 cannot be loaded because running scripts is disabled` | Run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once, answer `Y`, then activate again |
 | `pytest`, `ruff` or `uvicorn` is not recognized | The venv isn't active: run the activate line from step 3 |

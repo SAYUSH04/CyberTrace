@@ -119,7 +119,7 @@ export function CaseDetail({ id, back }: { id: string; back: () => void }) {
 
           <section className="card">
             <h2>Evidence check {c.evidence_check && <Tag tone={c.evidence_check.valid ? 'good' : 'bad'}>{c.evidence_check.valid ? 'passed' : 'failed'}</Tag>}</h2>
-            <p className="muted">Plain code checked that every cited ID exists, timeline times match the logs, and the action target and affected users, hosts and IPs appear in the evidence.</p>
+            <p className="muted">Plain code checked that every cited ID exists, timeline times match the logs, each claim only names IPs, users and hosts found in the records it cites, observations state no conclusions, failed lookups and missing log sources are listed as unknown, and the action target is backed by a claim.</p>
             {c.evidence_check?.problems.map(p => <p key={p} className="alert bad">{p}</p>)}
             {c.evidence_check?.warnings?.map(w => <p key={w} className="alert warn">Warning: {w}</p>)}
           </section>
@@ -131,7 +131,7 @@ export function CaseDetail({ id, back }: { id: string; back: () => void }) {
               <tbody>
                 {r.claims.map(cl => (
                   <tr key={cl.claim_id}>
-                    <td>{cl.claim_id}</td>
+                    <td>{cl.claim_id}{c.evidence_check?.flagged_claim_ids?.includes(cl.claim_id) && <> <Tag tone="bad">check failed</Tag></>}</td>
                     <td><Tag tone={CLAIM_TONE[cl.claim_type]}>{cl.claim_type}</Tag></td>
                     <td>{cl.statement}</td>
                     <td><Ids ids={cl.evidence_event_ids} highlight={highlight} /></td>
