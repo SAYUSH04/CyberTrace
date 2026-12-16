@@ -1,7 +1,8 @@
 # The server being attacked: OpenSSH + rsyslog (writes /var/log/auth.log) + iptables,
 # plus a tiny endpoint sensor (writes /var/log/lab-sensor.log: new programs and new files).
 FROM ubuntu:24.04
-RUN apt-get update \
+# Retry the package index: Ubuntu mirrors are sometimes mid-sync ("File has unexpected size").
+RUN for i in 1 2 3 4; do apt-get -o Acquire::Retries=3 update && break; echo "apt update failed, retrying"; sleep 15; done \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
       openssh-server rsyslog iptables procps passwd python3 \
  && rm -rf /var/lib/apt/lists/*
