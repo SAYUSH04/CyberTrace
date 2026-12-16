@@ -88,7 +88,7 @@ automatically (leave `GEMINI_API_KEY` out of `.env`, or leave the placeholder th
 
 ```bash
 cd backend
-pytest                                # expected: 144 passed
+pytest                                # expected: 147 passed
 ruff check .                          # expected: All checks passed!
 python scripts/run_scenarios.py       # expected last line: All scenarios passed.
 python scripts/check_gemini.py        # only with a key: OK  model=...

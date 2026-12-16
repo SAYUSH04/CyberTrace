@@ -21,7 +21,7 @@ Only mark something **Done** when it is implemented and tested.
 | Day | Goal | Status |
 | --- | --- | --- |
 | 10 | Claim-level evidence checks (fewer hallucinations) | Done: names in claims must come from cited records, no conclusions in observations, failed lookups never clean or bad, failures listed as unknown, action target backed by a claim |
-| 11 | Safer approval flow: policy pre-check, report versions and history | Planned |
+| 11 | Safer approval flow: policy pre-check, report versions and history | Done: policy checked when the report is ready, decisions bound to the report version, earlier reports kept, full report in the audit log |
 | 12 | Measure hallucinations: planted-error catch rate, live repeat runs | Planned |
 | 13 | Prompt fixes from live results, dashboard grounding view | Planned |
 
@@ -29,6 +29,7 @@ Only mark something **Done** when it is implemented and tested.
 
 | Date | Change |
 | --- | --- |
+| 2026-12-16 | Day 11: policy pre-check when the report is ready (approve blocked and shown in the dashboard if policy would refuse); every decision must name the report_version it was made on (stale decisions refused); earlier reports kept in report_history after "request more evidence"; full report saved in the audit log; 147 tests passing |
 | 2026-12-16 | Day 10: evidence check now works claim by claim (IPs/users/hosts named in a claim must be in its cited records; invented IPs fail anywhere; "compromised"/"malicious" etc. not allowed in observations; failed lookups can't be described as clean or bad; failed lookups and down log sources must be in unknowns; target actions need a claim citing the target; uncited alert events are a warning); prompt rules aligned; dashboard marks claims that failed; 144 tests passing |
 | 2026-12-13 | Day 9: first live Gemini run (team, in Codespaces) showed 400 "Unknown name additional_properties" and 503 UNAVAILABLE; schema now sent with response_json_schema; 503/429/500/504 retried (2 s, 4 s, 8 s) then GEMINI_FALLBACK_MODEL; check_gemini.py uses the app's client; run_scenarios --live pauses 10 s between scenarios and shows the model; 133 tests passing |
 | 2026-12-13 | Day 8: Gemini timeout (GEMINI_TIMEOUT_SECONDS, no double wait); reviewer can escalate or request more evidence (re-analysis with the question); evidence check also rejects invented users/hosts/IPs and warns about prompt injection and high confidence despite contradictions; unavailable log sources recorded and given to the agent; scenarios C (incomplete evidence), D (contradictory evidence), H (prompt injection); GitHub Actions CI; 127 tests passing |

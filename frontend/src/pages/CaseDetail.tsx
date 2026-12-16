@@ -61,6 +61,7 @@ export function CaseDetail({ id, back }: { id: string; back: () => void }) {
         <p className="muted">
           Alert {c.alert.alert_id} from {c.alert.source} at {formatTime(c.alert.timestamp)} &middot; logs: {c.log_source}
           {c.agent_model && <> &middot; model: {c.agent_model}</>}
+          {c.report_version > 0 && <> &middot; report version {c.report_version}</>}
         </p>
         {error && <p className="alert bad">{error}</p>}
         {c.error && <p className="alert bad">Failed: {c.error}</p>}
@@ -196,6 +197,20 @@ export function CaseDetail({ id, back }: { id: string; back: () => void }) {
           </tbody>
         </table>
       </section>
+
+      {c.report_history.length > 0 && (
+        <section className="card">
+          <h2>Earlier reports</h2>
+          <p className="muted">Replaced when the reviewer asked for more evidence. Kept so you can compare.</p>
+          {c.report_history.map(h => (
+            <details key={h.version}>
+              <summary>Version {h.version} &middot; {formatTime(h.created_at)} &middot; proposed {ACTION_LABELS[h.agent_result.proposed_action.action_type]}{h.agent_result.proposed_action.target && <> on <code>{h.agent_result.proposed_action.target}</code></>}</summary>
+              <p><em>Why replaced:</em> {h.replaced_because}</p>
+              <p>{h.agent_result.summary}</p>
+            </details>
+          ))}
+        </section>
+      )}
 
       <section className="card">
         <h2>Audit log</h2>

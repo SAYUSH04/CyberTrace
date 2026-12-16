@@ -63,12 +63,21 @@ export interface Case {
   related_event_ids: string[]; unavailable_sources: Record<string, string>; threat_intel: IntelResult[]
   agent_result: AgentResult | null; agent_model: string | null
   evidence_check: EvidenceCheck | null; decision: Decision | null
+  report_version: number; report_created_at: string | null
+  policy_precheck: { allowed: boolean; reason: string } | null
+  report_history: ReportVersion[]
   policy: { allowed: boolean; reason: string } | null
   action_result: { action_type: ActionType; target: string | null; status: 'succeeded' | 'failed'
     simulated: boolean; detail: string; executed_at: string } | null
   post_action_check: { outcome: 'effective' | 'not_effective' | 'inconclusive' | 'not_applicable'
     explanation: string; evidence_event_ids: string[]; evidence_events: NormalisedEvent[]; checked_at: string } | null
   error: string | null; created_at: string; updated_at: string
+}
+
+export interface ReportVersion {
+  version: number; agent_result: AgentResult; agent_model: string | null
+  evidence_check: EvidenceCheck | null; policy_precheck: { allowed: boolean; reason: string } | null
+  created_at: string; replaced_because: string
 }
 
 export interface CaseSummary {
@@ -83,5 +92,5 @@ export interface AuditEntry {
 
 export interface DecisionIn {
   decision: DecisionType; reviewer: string; reason: string
-  action_type: ActionType; target: string | null
+  action_type: ActionType; target: string | null; report_version: number
 }

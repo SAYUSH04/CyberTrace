@@ -75,7 +75,7 @@ Run these from the `backend` folder:
 
 ```bash
 cd backend
-pytest                              # expected: 144 passed
+pytest                              # expected: 147 passed
 ruff check .                        # expected: All checks passed!
 python scripts/check_scenarios.py   # expected: OK    a_suspicious_login: 12 events, 3 post-action events
 python scripts/check_gemini.py      # expected: OK  model=... and a small JSON answer
@@ -101,7 +101,7 @@ Open http://127.0.0.1:8000/docs to try every endpoint in the browser.
 3. `POST /api/cases/{case_id}/decision` with:
    ```json
    {"decision": "approve", "reviewer": "reviewer", "reason": "Brute force from a known bad IP",
-    "action_type": "block_ip", "target": "203.0.113.10"}
+    "action_type": "block_ip", "target": "203.0.113.10", "report_version": 1}
    ```
    The case comes back `CLOSED`: policy allowed, block simulated, post-action check `effective`.
 4. `GET /api/cases/{case_id}/audit` shows every step and who did it.
@@ -109,6 +109,8 @@ Open http://127.0.0.1:8000/docs to try every endpoint in the browser.
 Try `"decision": "reject"` instead: the case closes and no action runs. `"escalate"` hands the case to an analyst
 and runs nothing. `"request_more_evidence"` sends your `reason` to the agent as a question and returns a fresh
 report to review. Try a different target: refused with 409.
+`report_version` must be the case's current version (shown on the case), so a decision never applies to a newer
+report than the one you read. If policy would refuse the proposed action, approval is refused straight away.
 
 | Method | Endpoint | What it does |
 | --- | --- | --- |

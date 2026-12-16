@@ -90,7 +90,7 @@ def run_scenario(client: TestClient, name: str) -> ScenarioReport:
 
     review = expected.get("review")
     if review:
-        body = {**review, "reviewer": settings.reviewer_username, **action}
+        body = {**review, "reviewer": settings.reviewer_username, **action, "report_version": case["report_version"]}
         r = client.post(f"/api/cases/{case['case_id']}/decision", json=body,
                         auth=(settings.reviewer_username, settings.reviewer_password))
         report.add(f"{review['decision']} accepted", r.status_code == 200, f"HTTP {r.status_code}: {r.text[:120]}")

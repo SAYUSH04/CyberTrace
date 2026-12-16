@@ -10,7 +10,7 @@ from .conftest import REVIEWER
 from .helpers import canned_output
 
 APPROVE_BLOCK = {"decision": "approve", "reviewer": REVIEWER[0], "reason": "Matches brute force pattern",
-                 "action_type": "block_ip", "target": "203.0.113.10"}
+                 "action_type": "block_ip", "target": "203.0.113.10", "report_version": 1}
 
 
 def submit(client) -> dict:
@@ -30,7 +30,10 @@ def test_alert_reaches_needs_review_with_a_checked_report(client):
     assert case["evidence_check"]["valid"] is True
     assert [t["status"] for t in case["threat_intel"]] == ["found", "error"]
     assert stages(client, case["case_id"]) == [
-        "intake", "log_search", "status", "threat_intel", "agent", "evidence_check", "status"]
+        "intake", "log_search", "status", "threat_intel", "agent", "evidence_check", "policy_precheck", "report",
+        "status"]
+    assert case["report_version"] == 1 and case["report_history"] == []
+    assert case["policy_precheck"]["allowed"] is True
 
 
 def test_approve_runs_simulated_block_and_closes(client):
@@ -170,8 +173,15 @@ def test_request_more_evidence_reanalyses_with_the_question(make_client):
     assert "Did user01 pass MFA at 02:15?" in second
     assert "<ignore" not in second  # "<" escaped so the question can't open or close tags
     assert stages(client, case["case_id"]).count("agent") == 2
-    # and the new report can be approved as usual
+    assert case["report_version"] == 2
+    assert [h["version"] for h in case["report_history"]] == [1]
+    assert "asked for more evidence: Did user01 pass MFA" in case["report_history"][0]["replaced_because"]
+    # a decision made on the old page (version 1) is refused...
     r = client.post(f"/api/cases/{case['case_id']}/decision", json=APPROVE_BLOCK, auth=REVIEWER)
+    assert r.status_code == 409 and "version 1" in r.json()["detail"]
+    # ...and the new report can be approved as usual
+    r = client.post(f"/api/cases/{case['case_id']}/decision", json={**APPROVE_BLOCK, "report_version": 2},
+                    auth=REVIEWER)
     assert r.json()["status"] == "CLOSED"
 
 
@@ -210,3 +220,41 @@ def test_unavailable_log_source_is_recorded_and_told_to_the_agent(make_client):
     assert "log_sources_unavailable" in llm.calls[0]["prompt"]
     audit = client.get(f"/api/cases/{case['case_id']}/audit").json()
     assert "UNAVAILABLE: authentication_log" in next(a["message"] for a in audit if a["stage"] == "log_search")
+
+
+# ---------- Day 11: safer approval flow ----------
+
+def test_policy_precheck_blocks_approval_before_anything_runs(make_client):
+    """The agent proposes blocking an internal IP that is in the evidence: the evidence check passes,
+    but the policy pre-check already says no, so the reviewer can't approve it."""
+    internal = canned_output()
+    internal["proposed_action"] = {**internal["proposed_action"], "target": "10.0.0.12"}  # E090, cited by C3
+    llm = FakeLLM(lambda system, prompt: json.dumps(internal))
+    client = make_client(lambda case: llm)
+    case = submit(client)
+    assert case["evidence_check"]["valid"] is True
+    assert case["policy_precheck"]["allowed"] is False and "internal" in case["policy_precheck"]["reason"]
+    body = {**APPROVE_BLOCK, "target": "10.0.0.12"}
+    r = client.post(f"/api/cases/{case['case_id']}/decision", json=body, auth=REVIEWER)
+    assert r.status_code == 409 and "policy would refuse" in r.json()["detail"]
+    # rejecting or escalating is still possible
+    r = client.post(f"/api/cases/{case['case_id']}/decision", json={**body, "decision": "escalate",
+                    "reason": "Agent wants to block our own workstation"}, auth=REVIEWER)
+    assert r.json()["status"] == "ESCALATED"
+
+
+def test_decision_needs_the_report_version(client):
+    case = submit(client)
+    body = {k: v for k, v in APPROVE_BLOCK.items() if k != "report_version"}
+    assert client.post(f"/api/cases/{case['case_id']}/decision", json=body, auth=REVIEWER).status_code == 422
+    r = client.post(f"/api/cases/{case['case_id']}/decision", json={**APPROVE_BLOCK, "report_version": 7},
+                    auth=REVIEWER)
+    assert r.status_code == 409 and "version 7" in r.json()["detail"]
+
+
+def test_full_report_is_kept_in_the_audit_log(client):
+    case = submit(client)
+    audit = client.get(f"/api/cases/{case['case_id']}/audit").json()
+    report = next(a for a in audit if a["stage"] == "report")
+    assert report["data"]["report_version"] == 1
+    assert report["data"]["agent_result"] == case["agent_result"]
