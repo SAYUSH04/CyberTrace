@@ -22,13 +22,14 @@ Only mark something **Done** when it is implemented and tested.
 | --- | --- | --- |
 | 10 | Claim-level evidence checks (fewer hallucinations) | Done: names in claims must come from cited records, no conclusions in observations, failed lookups never clean or bad, failures listed as unknown, action target backed by a claim |
 | 11 | Safer approval flow: policy pre-check, report versions and history | Done: policy checked when the report is ready, decisions bound to the report version, earlier reports kept, full report in the audit log |
-| 12 | Measure hallucinations: planted-error catch rate, live repeat runs | Planned |
+| 12 | Measure hallucinations: planted-error catch rate, live repeat runs | Done: `scripts/evaluate.py planted` (56 of 56 planted mistakes caught, 28 of 56 before Day 10, 0 false alarms) and `evaluate.py live --repeat N`. Team's live run still to do |
 | 13 | Prompt fixes from live results, dashboard grounding view | Planned |
 
 ## Change log
 
 | Date | Change |
 | --- | --- |
+| 2026-12-16 | Day 12: scripts/evaluate.py: planted-error test (10 kinds of planted hallucination across 7 scenarios; catch rate, pre-Day-10 catch rate, false alarms) and live repeat runs (first-try and after-retry pass rate, unsupported claim rate, evidence coverage, expectations met, most-broken rules); first answer kept in the audit log when the retry happens; results in evaluation/results/; 151 tests passing |
 | 2026-12-16 | Day 11: policy pre-check when the report is ready (approve blocked and shown in the dashboard if policy would refuse); every decision must name the report_version it was made on (stale decisions refused); earlier reports kept in report_history after "request more evidence"; full report saved in the audit log; 147 tests passing |
 | 2026-12-16 | Day 10: evidence check now works claim by claim (IPs/users/hosts named in a claim must be in its cited records; invented IPs fail anywhere; "compromised"/"malicious" etc. not allowed in observations; failed lookups can't be described as clean or bad; failed lookups and down log sources must be in unknowns; target actions need a claim citing the target; uncited alert events are a warning); prompt rules aligned; dashboard marks claims that failed; 144 tests passing |
 | 2026-12-13 | Day 9: first live Gemini run (team, in Codespaces) showed 400 "Unknown name additional_properties" and 503 UNAVAILABLE; schema now sent with response_json_schema; 503/429/500/504 retried (2 s, 4 s, 8 s) then GEMINI_FALLBACK_MODEL; check_gemini.py uses the app's client; run_scenarios --live pauses 10 s between scenarios and shows the model; 133 tests passing |

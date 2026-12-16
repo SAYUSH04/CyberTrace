@@ -86,7 +86,8 @@ def analyse_case(session: Session, case: Case, llm_for_case: LLMForCase,
         if not check.valid:
             # Diagram: "missing IDs: retry once" with the problems fed back.
             repo.add_audit(session, case.case_id, "evidence_check", "Evidence check FAILED; asking the agent once more",
-                           data=check.model_dump(mode="json"))
+                           data={**check.model_dump(mode="json"),
+                                 "first_answer": run.result.model_dump(mode="json")})  # kept for evaluation
             run = run_agent(llm, data, feedback="\n".join(f"- {p}" for p in check.problems),
                             reviewer_request=reviewer_request)
             check = check_evidence(run.result, case.alert, events, intel, case.unavailable_sources)

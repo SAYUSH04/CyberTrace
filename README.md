@@ -75,7 +75,7 @@ Run these from the `backend` folder:
 
 ```bash
 cd backend
-pytest                              # expected: 147 passed
+pytest                              # expected: 151 passed
 ruff check .                        # expected: All checks passed!
 python scripts/check_scenarios.py   # expected: OK    a_suspicious_login: 12 events, 3 post-action events
 python scripts/check_gemini.py      # expected: OK  model=... and a small JSON answer
@@ -195,6 +195,15 @@ noise not cited, severity, action, final status and post-action result. Expected
 Scenario B (an IP with a bad reputation) is covered by A and H, which both have a "found" threat-intel result.
 
 `--live` is the real test of the prompt: run it once you have a Gemini key and look at which checks fail.
+
+## Measure hallucinations (Day 12)
+
+```bash
+python scripts/evaluate.py planted              # plant known mistakes, count how many the checks catch
+python scripts/evaluate.py live --repeat 3      # real model: how often the first answer hallucinates
+```
+
+See [evaluation/README.md](evaluation/README.md) for what each number means. Results land in `evaluation/results/`.
 
 ## Prepare a demo (Day 7)
 
