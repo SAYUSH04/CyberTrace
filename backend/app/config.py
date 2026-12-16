@@ -30,6 +30,18 @@ class Settings(BaseSettings):
     # MVP: alerts are investigated against this scenario's logs unless ?scenario= is given.
     default_scenario: str = "a_suspicious_login"
 
+    # Day 14: the Docker attack lab (lab/docker-compose.yml). Names must match the compose file.
+    lab_docker: str = "docker"
+    lab_target_container: str = "ct-lab-target"
+    lab_attacker_container: str = "ct-lab-attacker"
+    lab_employee_container: str = "ct-lab-employee"
+    lab_host: str = "lab-server-01"
+    lab_attacker_ip: str = "198.51.100.66"
+    lab_employee_ip: str = "198.51.100.20"
+    lab_users: list[str] = ["alice", "bob"]
+    # After a lab action, wait this long for the attacker's retry to reach the logs before checking.
+    lab_verify_wait_seconds: float = 2.0
+
     # MVP only: one reviewer account. Replaced by real users and roles later.
     reviewer_username: str = "reviewer"
     reviewer_password: str = "change-me"

@@ -78,7 +78,16 @@ export function CaseDetail({ id, back }: { id: string; back: () => void }) {
           <ul className="plain">
             <li><Tag tone={c.decision.decision === 'approve' ? 'good' : c.decision.decision === 'escalate' ? 'warn' : 'neutral'}>{DECISION_LABELS[c.decision.decision]}</Tag> by <strong>{c.decision.reviewer}</strong> at {formatTime(c.decision.decided_at)}: {c.decision.reason}</li>
             {c.policy && <li><Tag tone={c.policy.allowed ? 'good' : 'bad'}>policy {c.policy.allowed ? 'allowed' : 'refused'}</Tag> {c.policy.reason}</li>}
-            {c.action_result && <li><Tag tone={c.action_result.status === 'succeeded' ? 'good' : 'bad'}>action {c.action_result.status}</Tag> {c.action_result.detail}</li>}
+            {c.action_result && (
+              <li><Tag tone={c.action_result.status === 'succeeded' ? 'good' : 'bad'}>action {c.action_result.status}</Tag>{' '}
+                <Tag tone={c.action_result.simulated ? 'neutral' : 'warn'}>{c.action_result.simulated ? 'simulated' : 'real change in the lab'}</Tag>{' '}
+                {c.action_result.detail}
+                {c.action_result.commands && c.action_result.commands.length > 0 && (
+                  <details><summary>Commands run on the lab server</summary>
+                    <pre className="commands">{c.action_result.commands.join('\n')}</pre>
+                  </details>
+                )}</li>
+            )}
             {c.post_action_check && (
               <li><Tag tone={CHECK_TONE[c.post_action_check.outcome]}>{c.post_action_check.outcome.replace('_', ' ')}</Tag> {c.post_action_check.explanation}
                 {' '}<Ids ids={c.post_action_check.evidence_event_ids} highlight={highlight} />

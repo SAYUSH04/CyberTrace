@@ -1,0 +1,142 @@
+"""Day 14: drive the Docker attack lab from the terminal.
+
+From the backend folder (venv active, Docker running):
+
+    python scripts/lab.py up                 # build and start the 3 lab containers (first time: a few minutes)
+    python scripts/lab.py normal             # the employee logs in as alice normally (a baseline)
+    python scripts/lab.py attack             # the attacker guesses alice's password (all guesses wrong)
+    python scripts/lab.py attack --succeed   # ...and the last guess is right
+    python scripts/lab.py detect             # read auth.log, open a case per attack (same as the dashboard button)
+    python scripts/lab.py status             # blocked IPs and locked accounts on the lab server
+    python scripts/lab.py reset              # undo all blocks/locks and clear auth.log
+    python scripts/lab.py demo [--succeed]   # all of the above end to end, approving the proposal
+    python scripts/lab.py down               # stop and remove the containers
+
+Everything stays inside the lab's internal Docker network.
+"""
+
+import argparse
+import json
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+from app.config import REPO_ROOT, settings  # noqa: E402
+from app.lab.actions import lab_state, reset_lab  # noqa: E402
+from app.lab.docker import LabUnavailable, run  # noqa: E402
+from app.main import create_app  # noqa: E402
+
+COMPOSE = ["docker", "compose", "-f", str(REPO_ROOT / "lab" / "docker-compose.yml")]
+
+
+def compose(*args: str) -> int:
+    return subprocess.call([*COMPOSE, *args])
+
+
+def wait_for_ssh(seconds: int = 60) -> bool:
+    for _ in range(seconds):
+        if "PORT_OPEN" in run(settings.lab_attacker_container, ["/lab/probe.sh"]).output:
+            return True
+        time.sleep(1)
+    return False
+
+
+def normal() -> None:
+    out = run(settings.lab_employee_container, ["/lab/login.sh", "alice", "sunshine1"]).output.strip()
+    print(f"employee ({settings.lab_employee_ip}) logs in as alice: {out}")
+
+
+def attack(succeed: bool) -> None:
+    print(f"attacker ({settings.lab_attacker_ip}) is guessing passwords over SSH...")
+    out = run(settings.lab_attacker_container, ["/lab/brute.sh", *(["--succeed"] if succeed else [])],
+              timeout=180).output
+    print("  " + out.strip().replace("\n", "\n  "))
+
+
+def detect(client: TestClient) -> list[dict]:
+    r = client.post("/api/lab/detect")
+    r.raise_for_status()
+    result = r.json()
+    print(f"auth.log: {result['log_events']} events, {result['alerts_found']} alert(s), "
+          f"new cases: {result['new_case_ids'] or 'none'}")
+    cases = [client.get(f"/api/cases/{cid}").json() for cid in result["new_case_ids"]]
+    for c in cases:
+        a = c.get("agent_result") or {}
+        p = a.get("proposed_action") or {}
+        print(f"  {c['case_id']} {c['status']}: {c['alert']['rule_name']}")
+        if a:
+            print(f"    proposes {p['action_type']} on {p.get('target')}; evidence check "
+                  f"{'passed' if c['evidence_check']['valid'] else 'FAILED'}")
+        if c.get("error"):
+            print(f"    error: {c['error']}")
+    return cases
+
+
+def demo(client: TestClient, succeed: bool) -> int:
+    print("resetting the lab:", ", ".join(reset_lab()))
+    normal()
+    attack(succeed)
+    cases = detect(client)
+    if len(cases) != 1 or cases[0]["status"] != "NEEDS_REVIEW":
+        print("Expected exactly one case waiting for review.")
+        return 1
+    case = cases[0]
+    proposal = case["agent_result"]["proposed_action"]
+    body = {"decision": "approve", "action_type": proposal["action_type"], "target": proposal["target"],
+            "reviewer": settings.reviewer_username, "reason": "lab demo", "report_version": case["report_version"]}
+    r = client.post(f"/api/cases/{case['case_id']}/decision", json=body,
+                    auth=(settings.reviewer_username, settings.reviewer_password))
+    if r.status_code != 200:
+        print(f"Decision refused: HTTP {r.status_code} {r.text}")
+        return 1
+    case = r.json()
+    action, check = case["action_result"], case["post_action_check"]
+    print(f"approved -> {action['status']} (real lab change: {not action['simulated']}): {action['detail']}")
+    print(f"post-action check: {check['outcome']}: {check['explanation']}")
+    for e in check["evidence_events"]:
+        print(f"    {e['event_id']} {e['message']}")
+    print(f"case {case['case_id']} is now {case['status']}; lab state: {json.dumps(lab_state())}")
+    return 0 if check["outcome"] == "effective" else 1
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("command", choices=["up", "down", "normal", "attack", "detect", "status", "reset", "demo"])
+    parser.add_argument("--succeed", action="store_true", help="attack/demo: the attacker finds the password")
+    args = parser.parse_args()
+
+    if args.command == "up":
+        if compose("up", "-d", "--build"):
+            return 1
+        print("waiting for the SSH server..." if wait_for_ssh() else "SSH server did not start; see: docker logs ct-lab-target")
+        return 0
+    if args.command == "down":
+        return compose("down")
+    try:
+        if args.command == "normal":
+            normal()
+        elif args.command == "attack":
+            attack(args.succeed)
+        elif args.command == "status":
+            print(json.dumps(lab_state(), indent=2))
+        elif args.command == "reset":
+            print("\n".join(reset_lab()))
+        else:
+            with TestClient(create_app()) as client:
+                if args.command == "detect":
+                    detect(client)
+                    return 0
+                return demo(client, args.succeed)
+    except LabUnavailable as exc:
+        print(f"Lab not available: {exc}")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

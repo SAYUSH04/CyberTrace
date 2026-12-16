@@ -15,7 +15,7 @@ Final-year B.Tech project, MES College of Engineering, Kuttippuram (2026-27).
 ```text
 alert -> normalise -> fetch related logs -> AI agent (Gemini) -> check cited event IDs
       -> human review (approve / reject / request more evidence / escalate)
-      -> simulated action -> post-action check -> closed
+      -> simulated action (or a real change in the Docker lab) -> post-action check -> closed
 ```
 
 One AI agent does the analysis. Plain code does everything else: it checks that every event the agent cites exists,
@@ -75,7 +75,7 @@ Run these from the `backend` folder:
 
 ```bash
 cd backend
-pytest                              # expected: 151 passed
+pytest                              # expected: 172 passed
 ruff check .                        # expected: All checks passed!
 python scripts/check_scenarios.py   # expected: OK    a_suspicious_login: 12 events, 3 post-action events
 python scripts/check_gemini.py      # expected: OK  model=... and a small JSON answer
@@ -204,6 +204,15 @@ python scripts/evaluate.py live --repeat 3      # real model: how often the firs
 ```
 
 See [evaluation/README.md](evaluation/README.md) for what each number means. Results land in `evaluation/results/`.
+
+## Real attacks in a Docker lab (Day 14)
+
+```bash
+python scripts/lab.py up           # start 3 lab containers (needs Docker; see docs/LAB.md)
+python scripts/lab.py demo         # real SSH brute force -> real auth.log -> case -> approve -> real iptables block -> real check
+```
+
+The dashboard's **Attack lab** box opens cases from the lab's real logs. See [docs/LAB.md](docs/LAB.md).
 
 ## Prepare a demo (Day 7)
 

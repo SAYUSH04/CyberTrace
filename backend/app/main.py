@@ -8,7 +8,7 @@ then open http://127.0.0.1:8000/docs
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .api import cases
+from .api import cases, lab
 from .config import settings
 from .db.session import Database
 from .orchestrator.llm_provider import default_llm_for_case
@@ -29,6 +29,7 @@ def create_app(database_url: str | None = None, llm_for_case=None) -> FastAPI:
         allow_headers=["*"],
     )
     app.include_router(cases.router)
+    app.include_router(lab.router)
 
     @app.get("/api/health", tags=["health"])
     def health() -> dict:

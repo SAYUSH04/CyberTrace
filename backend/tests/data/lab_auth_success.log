@@ -1,0 +1,44 @@
+2026-12-16T19:13:15.495288+00:00 lab-server-01 sshd[938]: Accepted password for alice from 198.51.100.20 port 34712 ssh2
+2026-12-16T19:13:15.497212+00:00 lab-server-01 sshd[938]: pam_unix(sshd:session): session opened for user alice(uid=1001) by alice(uid=0)
+2026-12-16T19:13:15.560262+00:00 lab-server-01 sshd[949]: Received disconnect from 198.51.100.20 port 34712:11: disconnected by user
+2026-12-16T19:13:15.560460+00:00 lab-server-01 sshd[949]: Disconnected from user alice 198.51.100.20 port 34712
+2026-12-16T19:13:15.560876+00:00 lab-server-01 sshd[938]: pam_unix(sshd:session): session closed for user alice
+2026-12-16T19:13:15.835051+00:00 lab-server-01 sshd[951]: Invalid user admin from 198.51.100.66 port 58304
+2026-12-16T19:13:15.837036+00:00 lab-server-01 sshd[951]: pam_unix(sshd:auth): check pass; user unknown
+2026-12-16T19:13:15.837072+00:00 lab-server-01 sshd[951]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.66 
+2026-12-16T19:13:17.566737+00:00 lab-server-01 sshd[951]: Failed password for invalid user admin from 198.51.100.66 port 58304 ssh2
+2026-12-16T19:13:19.050645+00:00 lab-server-01 sshd[951]: Connection closed by invalid user admin 198.51.100.66 port 58304 [preauth]
+2026-12-16T19:13:19.214870+00:00 lab-server-01 sshd[953]: Invalid user oracle from 198.51.100.66 port 35120
+2026-12-16T19:13:19.216978+00:00 lab-server-01 sshd[953]: pam_unix(sshd:auth): check pass; user unknown
+2026-12-16T19:13:19.217011+00:00 lab-server-01 sshd[953]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.66 
+2026-12-16T19:13:21.162656+00:00 lab-server-01 sshd[953]: Failed password for invalid user oracle from 198.51.100.66 port 35120 ssh2
+2026-12-16T19:13:22.605967+00:00 lab-server-01 sshd[953]: Connection closed by invalid user oracle 198.51.100.66 port 35120 [preauth]
+2026-12-16T19:13:22.817186+00:00 lab-server-01 sshd[955]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.66  user=alice
+2026-12-16T19:13:24.842830+00:00 lab-server-01 sshd[955]: Failed password for alice from 198.51.100.66 port 35122 ssh2
+2026-12-16T19:13:26.776779+00:00 lab-server-01 sshd[955]: Connection closed by authenticating user alice 198.51.100.66 port 35122 [preauth]
+2026-12-16T19:13:26.995614+00:00 lab-server-01 sshd[957]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.66  user=alice
+2026-12-16T19:13:29.237019+00:00 lab-server-01 sshd[957]: Failed password for alice from 198.51.100.66 port 35124 ssh2
+2026-12-16T19:13:30.945191+00:00 lab-server-01 sshd[957]: Connection closed by authenticating user alice 198.51.100.66 port 35124 [preauth]
+2026-12-16T19:13:31.153753+00:00 lab-server-01 sshd[959]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.66  user=alice
+2026-12-16T19:13:33.078770+00:00 lab-server-01 sshd[959]: Failed password for alice from 198.51.100.66 port 35970 ssh2
+2026-12-16T19:13:33.113151+00:00 lab-server-01 sshd[959]: Connection closed by authenticating user alice 198.51.100.66 port 35970 [preauth]
+2026-12-16T19:13:33.334287+00:00 lab-server-01 sshd[961]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.66  user=alice
+2026-12-16T19:13:35.204298+00:00 lab-server-01 sshd[961]: Failed password for alice from 198.51.100.66 port 35972 ssh2
+2026-12-16T19:13:35.292129+00:00 lab-server-01 sshd[961]: Connection closed by authenticating user alice 198.51.100.66 port 35972 [preauth]
+2026-12-16T19:13:35.494873+00:00 lab-server-01 sshd[963]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.66  user=alice
+2026-12-16T19:13:37.304798+00:00 lab-server-01 sshd[963]: Failed password for alice from 198.51.100.66 port 35982 ssh2
+2026-12-16T19:13:37.458571+00:00 lab-server-01 sshd[963]: Connection closed by authenticating user alice 198.51.100.66 port 35982 [preauth]
+2026-12-16T19:13:37.669102+00:00 lab-server-01 sshd[965]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.66  user=alice
+2026-12-16T19:13:39.754863+00:00 lab-server-01 sshd[965]: Failed password for alice from 198.51.100.66 port 45394 ssh2
+2026-12-16T19:13:41.628283+00:00 lab-server-01 sshd[965]: Connection closed by authenticating user alice 198.51.100.66 port 45394 [preauth]
+2026-12-16T19:13:41.842666+00:00 lab-server-01 sshd[967]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.66  user=alice
+2026-12-16T19:13:43.808395+00:00 lab-server-01 sshd[967]: Failed password for alice from 198.51.100.66 port 45396 ssh2
+2026-12-16T19:13:45.803992+00:00 lab-server-01 sshd[967]: Connection closed by authenticating user alice 198.51.100.66 port 45396 [preauth]
+2026-12-16T19:13:46.002970+00:00 lab-server-01 sshd[969]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.66  user=alice
+2026-12-16T19:13:47.852918+00:00 lab-server-01 sshd[969]: Failed password for alice from 198.51.100.66 port 45412 ssh2
+2026-12-16T19:13:47.959504+00:00 lab-server-01 sshd[969]: Connection closed by authenticating user alice 198.51.100.66 port 45412 [preauth]
+2026-12-16T19:13:48.195338+00:00 lab-server-01 sshd[971]: Accepted password for alice from 198.51.100.66 port 59588 ssh2
+2026-12-16T19:13:48.197058+00:00 lab-server-01 sshd[971]: pam_unix(sshd:session): session opened for user alice(uid=1001) by alice(uid=0)
+2026-12-16T19:13:48.264343+00:00 lab-server-01 sshd[982]: Received disconnect from 198.51.100.66 port 59588:11: disconnected by user
+2026-12-16T19:13:48.264529+00:00 lab-server-01 sshd[982]: Disconnected from user alice 198.51.100.66 port 59588
+2026-12-16T19:13:48.264950+00:00 lab-server-01 sshd[971]: pam_unix(sshd:session): session closed for user alice

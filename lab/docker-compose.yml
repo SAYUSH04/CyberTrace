@@ -1,0 +1,45 @@
+# CyberTrace attack lab: three small Ubuntu containers on a private network.
+#
+#   lab-server-01 (target)   198.51.100.10  SSH server, writes a real /var/log/auth.log, has iptables
+#   attacker                 198.51.100.66  tries passwords against the server over SSH
+#   employee                 198.51.100.20  a normal user who logs in with the right password
+#
+# The network is "internal": the containers cannot reach the internet or your home network,
+# and nothing is published on your computer's ports. The backend talks to them with `docker exec`.
+# 198.51.100.0/24 is a documentation range, so CyberTrace treats these IPs as "the internet".
+#
+# Start:  python backend/scripts/lab.py up      (see docs/LAB.md)
+name: cybertrace-lab
+
+services:
+  target:
+    build: ./target
+    container_name: ct-lab-target
+    hostname: lab-server-01
+    cap_add: [NET_ADMIN]  # needed so CyberTrace can add firewall (iptables) rules inside this container
+    networks:
+      labnet:
+        ipv4_address: 198.51.100.10
+
+  attacker:
+    build: ./attacker
+    container_name: ct-lab-attacker
+    hostname: attacker
+    networks:
+      labnet:
+        ipv4_address: 198.51.100.66
+
+  employee:
+    build: ./attacker  # same tools; it just uses the right password
+    container_name: ct-lab-employee
+    hostname: employee-laptop
+    networks:
+      labnet:
+        ipv4_address: 198.51.100.20
+
+networks:
+  labnet:
+    internal: true
+    ipam:
+      config:
+        - subnet: 198.51.100.0/24

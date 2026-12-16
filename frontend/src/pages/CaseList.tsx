@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api'
 import { SeverityBadge, StatusBadge } from '../components/Badge'
+import { LabPanel } from '../components/LabPanel'
 import { formatTime } from '../format'
 import type { CaseSummary } from '../types'
 
@@ -54,6 +55,7 @@ export function CaseList({ open }: { open: (id: string) => void }) {
           <button className="secondary" onClick={load}>Refresh</button>
         </div>
       </section>
+      <LabPanel onNewCases={ids => (ids.length === 1 ? open(ids[0]) : load())} />
       {error && <p className="alert bad">{error}</p>}
       {cases && cases.length === 0 && (
         <p className="card muted">No cases yet. Pick a scenario and click "Submit scenario alert".</p>

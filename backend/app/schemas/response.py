@@ -24,9 +24,10 @@ class ActionResult(StrictModel):
     action_type: ActionType
     target: str | None
     status: ActionStatus
-    simulated: bool = True  # the MVP never touches real systems
+    simulated: bool = True  # False only for real changes inside the Docker lab (Day 14)
     detail: str
     executed_at: datetime
+    commands: list[str] = Field(default_factory=list, description="Lab only: each command run and its output")
 
 
 class CheckOutcome(str, Enum):

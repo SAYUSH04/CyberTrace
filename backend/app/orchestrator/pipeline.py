@@ -19,6 +19,8 @@ from sqlalchemy.orm import Session
 from ..agents.single import AgentError, AgentInput, run_agent
 from ..db import repository as repo
 from ..evidence import check_evidence
+from ..lab import LAB_SOURCE
+from ..lab.actions import execute_lab, verify_lab
 from ..llm import LLMClient, LLMError
 from ..response.actions import execute_simulated
 from ..response.policy import check_policy
@@ -185,15 +187,18 @@ def _respond(session: Session, case: Case) -> Case:
         return repo.update_case(session, case, CaseStatus.ESCALATED,
                                 message="Escalated: the approved action is not permitted by policy")
 
-    result = execute_simulated(action, case.log_source)
+    lab = case.log_source == LAB_SOURCE  # Day 14: a real change inside the Docker lab
+    result = execute_lab(action) if lab else execute_simulated(action, case.log_source)
     repo.add_audit(session, case.case_id, "action", result.detail, data=result.model_dump(mode="json"))
     case = case.model_copy(update={"action_result": result})
     if result.status == ActionStatus.FAILED:
         return repo.update_case(session, case, CaseStatus.ESCALATED, message="Escalated: the action failed")
     case = repo.update_case(session, case, CaseStatus.ACTION_EXECUTED)
 
-    later_events = load_scenario(case.log_source).post_action_logs
-    check = verify_action(action, later_events)
+    if lab:
+        check = verify_lab(action, result.executed_at)
+    else:
+        check = verify_action(action, load_scenario(case.log_source).post_action_logs)
     repo.add_audit(session, case.case_id, "post_action_check", f"{check.outcome.value}: {check.explanation}",
                    data=check.model_dump(mode="json"))
     case = case.model_copy(update={"post_action_check": check})
