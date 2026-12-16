@@ -1,0 +1,18 @@
+{
+  "alert_id": "SIEM-K-0001",
+  "source": "simulated_siem",
+  "rule_name": "Login from a new IP after a phishing link click",
+  "description": "user03 clicked a phishing link and later logged in to the VPN from 203.0.113.60, an address never seen for this user.",
+  "timestamp": "2026-12-04T09:48:00Z",
+  "severity": "high",
+  "user": "user03",
+  "host": "vpn-gw-01",
+  "source_ip": "203.0.113.60",
+  "raw": {
+    "rule_id": "IDP-PHISH-THEN-LOGIN",
+    "matched_events": [
+      "E802",
+      "E804"
+    ]
+  }
+}

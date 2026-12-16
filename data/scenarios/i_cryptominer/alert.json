@@ -1,0 +1,17 @@
+{
+  "alert_id": "SIEM-I-0001",
+  "source": "simulated_siem",
+  "rule_name": "Unknown program in a hidden temp folder using high CPU",
+  "description": "xmrig on web-01 runs from /tmp/.x/ as www-data and has used close to 4 CPU cores for a minute.",
+  "timestamp": "2026-12-03T10:15:30Z",
+  "severity": "high",
+  "user": "www-data",
+  "host": "web-01",
+  "raw": {
+    "rule_id": "EDR-TMP-EXEC-CPU",
+    "matched_events": [
+      "E604",
+      "E605"
+    ]
+  }
+}

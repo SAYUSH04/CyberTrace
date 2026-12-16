@@ -62,3 +62,50 @@ def detect_brute_force(events: list[NormalisedEvent]) -> list[AlertIn]:
                      "threshold": f"{THRESHOLD} failures / {int(WINDOW.total_seconds() // 60)} min from one IP",
                      "matched_events": matched}))
     return sorted(alerts, key=lambda a: a.timestamp)
+
+
+# ---------- Day 15: programs and files in hidden or temporary folders ----------
+
+TEMP_DIRS = ("/tmp/", "/var/tmp/", "/dev/shm/")
+
+
+def suspicious_path(path: str | None) -> bool:
+    """A program in a temp folder or a hidden folder (/home/alice/.x/run) is a classic malware sign."""
+    if not path:
+        return False
+    folders = path.split("/")[1:-1]
+    return path.startswith(TEMP_DIRS) or any(f.startswith(".") for f in folders)
+
+
+def detect_suspicious_programs(events: list[NormalisedEvent]) -> list[AlertIn]:
+    """LAB-EXEC-TMP: a program started from a temp/hidden folder (high).
+    LAB-FILE-TMP: an executable file appeared there but has not run (medium)."""
+    alerts = []
+    started_paths = set()
+    for e in events:
+        if e.event_type != "process_start" or not suspicious_path(e.file_path) or e.file_path in started_paths:
+            continue
+        started_paths.add(e.file_path)
+        files = [f.event_id for f in events if f.event_type == "file_created" and f.file_path == e.file_path]
+        alerts.append(AlertIn(
+            alert_id=f"LAB-EXEC-{e.process}-{e.timestamp:%Y%m%dT%H%M%S}", source="cybertrace_lab_detector",
+            rule_name="Program started from a hidden or temporary folder",
+            description=f"{e.process} started on {e.asset_id} as {e.principal} from {e.file_path}.",
+            timestamp=e.timestamp, severity=Severity.HIGH, user=e.principal, host=e.asset_id,
+            raw={"rule_id": "LAB-EXEC-TMP", "path": e.file_path, "process": e.process,
+                 "matched_events": [*files, e.event_id]}))
+    for f in events:
+        if (f.event_type == "file_created" and suspicious_path(f.file_path) and f.raw.get("executable")
+                and f.file_path not in started_paths):
+            started_paths.add(f.file_path)
+            alerts.append(AlertIn(
+                alert_id=f"LAB-FILE-{f.timestamp:%Y%m%dT%H%M%S}-{f.event_id}", source="cybertrace_lab_detector",
+                rule_name="Executable file dropped in a hidden or temporary folder",
+                description=f"New executable {f.file_path} on {f.asset_id}, owned by {f.principal}; it has not run yet.",
+                timestamp=f.timestamp, severity=Severity.MEDIUM, user=f.principal, host=f.asset_id,
+                raw={"rule_id": "LAB-FILE-TMP", "path": f.file_path, "matched_events": [f.event_id]}))
+    return alerts
+
+
+def detect_all(events: list[NormalisedEvent]) -> list[AlertIn]:
+    return sorted(detect_brute_force(events) + detect_suspicious_programs(events), key=lambda a: a.timestamp)

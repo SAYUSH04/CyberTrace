@@ -196,7 +196,7 @@ def _respond(session: Session, case: Case) -> Case:
     case = repo.update_case(session, case, CaseStatus.ACTION_EXECUTED)
 
     if lab:
-        check = verify_lab(action, result.executed_at)
+        check = verify_lab(action, result)
     else:
         check = verify_action(action, load_scenario(case.log_source).post_action_logs)
     repo.add_audit(session, case.case_id, "post_action_check", f"{check.outcome.value}: {check.explanation}",

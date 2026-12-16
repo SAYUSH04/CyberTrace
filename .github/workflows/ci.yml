@@ -71,7 +71,13 @@ jobs:
         run: python scripts/lab.py demo
       - name: Password guessed -> lock account
         working-directory: backend
-        run: python scripts/lab.py demo --succeed
+        run: python scripts/lab.py demo --kind stolen
+      - name: Fake miner running -> kill process
+        working-directory: backend
+        run: python scripts/lab.py demo --kind malware
+      - name: Fake miner dropped -> quarantine file
+        working-directory: backend
+        run: python scripts/lab.py demo --kind dropper
       - name: Lab logs (on failure)
         if: failure()
-        run: docker logs ct-lab-target; docker exec ct-lab-target cat /var/log/auth.log || true
+        run: docker logs ct-lab-target; docker exec ct-lab-target cat /var/log/auth.log /var/log/lab-sensor.log || true

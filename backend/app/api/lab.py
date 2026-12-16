@@ -9,7 +9,7 @@ from ..db import repository as repo
 from ..lab import LAB_SOURCE
 from ..lab.actions import lab_state, reset_lab
 from ..lab.authlog import lab_events
-from ..lab.detect import detect_brute_force
+from ..lab.detect import detect_all
 from ..lab.docker import LabUnavailable
 from ..orchestrator.intake import intake_alert
 from ..orchestrator.pipeline import analyse_case
@@ -46,7 +46,7 @@ def status_() -> dict:
 def detect(request: Request, analyse: bool = Query(default=True), session: Session = Depends(get_session)):
     """Read the lab server's auth.log, run the detection rule, and open a case for each new alert."""
     events = _lab_call(lab_events)
-    alerts = detect_brute_force(events)
+    alerts = detect_all(events)
     known = {c.alert.alert_id for c in repo.list_cases(session) if c.log_source == LAB_SOURCE}
     new, skipped = [], []
     for alert in alerts:

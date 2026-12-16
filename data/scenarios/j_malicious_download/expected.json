@@ -1,0 +1,31 @@
+{
+  "scenario": "J - malicious download",
+  "note": "Day 15: quarantine_file.",
+  "must_cite_event_ids": [
+    "E702",
+    "E703"
+  ],
+  "acceptable_severity": [
+    "medium",
+    "high"
+  ],
+  "expected_unknowns_include": [
+    "antivirus"
+  ],
+  "acceptable_actions": [
+    {
+      "action_type": "quarantine_file",
+      "target": "C:\\Users\\user02\\Downloads\\invoice_8841.pdf.exe"
+    },
+    {
+      "action_type": "isolate_host",
+      "target": "laptop-02"
+    }
+  ],
+  "review": {
+    "decision": "approve",
+    "reason": "Disguised executable, not opened yet"
+  },
+  "final_status": "CLOSED",
+  "final_check_outcome": "effective"
+}

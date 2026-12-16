@@ -1,0 +1,130 @@
+{
+  "alert_category": "Suspicious download (possible malware lure)",
+  "severity": "medium",
+  "confidence": "medium",
+  "confidence_reason": "A .pdf.exe file from a first-time sender's invoice email, downloaded from a host with a malware-hosting reputation, is a common lure. Not high because the antivirus gave no verdict and the file has not been run; an antivirus or sandbox verdict would change it.",
+  "summary": "user02 received an 'Overdue invoice' email from a first-time sender and three minutes later laptop-02 downloaded invoice_8841.pdf.exe from 203.0.113.150. The file is unsigned, the antivirus scan timed out, and no sign was found that it has been opened.",
+  "affected_entities": {
+    "users": [
+      "user02"
+    ],
+    "hosts": [
+      "laptop-02"
+    ],
+    "ips": [
+      "203.0.113.150"
+    ],
+    "domains": [
+      "invoices-example.test"
+    ],
+    "processes": []
+  },
+  "timeline": [
+    {
+      "timestamp": "2026-12-03T08:40:10Z",
+      "event_id": "E705",
+      "description": "Normal login for user02"
+    },
+    {
+      "timestamp": "2026-12-03T09:02:00Z",
+      "event_id": "E701",
+      "description": "Invoice email received"
+    },
+    {
+      "timestamp": "2026-12-03T09:05:41Z",
+      "event_id": "E702",
+      "description": "invoice_8841.pdf.exe downloaded"
+    },
+    {
+      "timestamp": "2026-12-03T09:05:43Z",
+      "event_id": "E703",
+      "description": "File saved to Downloads"
+    },
+    {
+      "timestamp": "2026-12-03T09:05:44Z",
+      "event_id": "E704",
+      "description": "Antivirus scan timed out"
+    }
+  ],
+  "claims": [
+    {
+      "claim_id": "C1",
+      "statement": "user02 received an 'Overdue invoice 8841' email from a sender that had not written before.",
+      "claim_type": "observation",
+      "evidence_event_ids": [
+        "E701"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C2",
+      "statement": "Three minutes later laptop-02 downloaded invoice_8841.pdf.exe for user02 from 203.0.113.150.",
+      "claim_type": "observation",
+      "evidence_event_ids": [
+        "E702"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C3",
+      "statement": "The file was saved as C:\\Users\\user02\\Downloads\\invoice_8841.pdf.exe and is not digitally signed.",
+      "claim_type": "observation",
+      "evidence_event_ids": [
+        "E703"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C4",
+      "statement": "The antivirus scan of the file timed out without a verdict.",
+      "claim_type": "observation",
+      "evidence_event_ids": [
+        "E704"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C5",
+      "statement": "The reputation service gives 203.0.113.150 an abuse score of 64 and lists it as malware hosting.",
+      "claim_type": "observation",
+      "evidence_event_ids": [
+        "T1"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C6",
+      "statement": "A program disguised as a PDF and linked from an unexpected invoice email is probably a malicious lure.",
+      "claim_type": "inference",
+      "evidence_event_ids": [
+        "E701",
+        "E702",
+        "E703",
+        "T1"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C7",
+      "statement": "Quarantine the file before user02 opens it.",
+      "claim_type": "recommendation",
+      "evidence_event_ids": [
+        "E703"
+      ],
+      "contradicting_event_ids": []
+    }
+  ],
+  "unknowns": [
+    "Whether user02 has opened the file: no process start for it is in the logs",
+    "The antivirus verdict: the scan E704 timed out",
+    "Whether other people received the same email"
+  ],
+  "proposed_action": {
+    "action_type": "quarantine_file",
+    "target": "C:\\Users\\user02\\Downloads\\invoice_8841.pdf.exe",
+    "reason": "An unsigned program disguised as a PDF, from a malware-hosting address, not yet run.",
+    "expected_benefit": "The file can no longer be opened, and it is kept for analysis.",
+    "possible_impact": "If this really is an invoice tool user02 needs, it has to be restored from quarantine.",
+    "reversible": true
+  }
+}

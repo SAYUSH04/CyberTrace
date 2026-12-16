@@ -32,7 +32,8 @@ export function LabPanel({ onNewCases }: { onNewCases: (ids: string[]) => void }
   const changes = status.running
     ? [status.blocked_ips?.length ? `blocked: ${status.blocked_ips.join(', ')}` : '',
        status.locked_accounts?.length ? `locked: ${status.locked_accounts.join(', ')}` : '',
-       status.isolated ? 'server isolated' : ''].filter(Boolean).join(' · ') || 'no changes yet'
+       status.isolated ? 'server isolated' : '',
+       status.quarantined_files?.length ? `${status.quarantined_files.length} file(s) in quarantine` : ''].filter(Boolean).join(' · ') || 'no changes yet'
     : ''
   return (
     <section className="card lab">

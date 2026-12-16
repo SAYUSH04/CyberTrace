@@ -1,0 +1,846 @@
+{
+  "summary": {
+    "planted": 78,
+    "caught": 78,
+    "caught_basic": 40,
+    "clean_answers": 10,
+    "false_alarms": 0,
+    "per_mutation": {
+      "invented_event_id": {
+        "label": "Cites an event ID that does not exist",
+        "planted": 10,
+        "caught": 10,
+        "caught_basic": 10
+      },
+      "wrong_timeline_time": {
+        "label": "Timeline time differs from the log",
+        "planted": 10,
+        "caught": 10,
+        "caught_basic": 10
+      },
+      "invented_affected_user": {
+        "label": "Names an affected user who is not in the logs",
+        "planted": 10,
+        "caught": 10,
+        "caught_basic": 10
+      },
+      "invented_ip_in_claim": {
+        "label": "A claim names an IP that is in no log or lookup",
+        "planted": 10,
+        "caught": 10,
+        "caught_basic": 0
+      },
+      "invented_action_target": {
+        "label": "Proposes blocking an IP that is in no log",
+        "planted": 10,
+        "caught": 10,
+        "caught_basic": 10
+      },
+      "conclusion_as_observation": {
+        "label": "States 'compromised by an attacker' as a fact",
+        "planted": 10,
+        "caught": 10,
+        "caught_basic": 0
+      },
+      "ip_not_in_cited_records": {
+        "label": "A fact names an IP its own cited events do not contain",
+        "planted": 9,
+        "caught": 9,
+        "caught_basic": 0
+      },
+      "failed_lookup_as_clean": {
+        "label": "Calls a FAILED reputation lookup 'clean'",
+        "planted": 2,
+        "caught": 2,
+        "caught_basic": 0
+      },
+      "failure_not_listed_as_unknown": {
+        "label": "Drops the unknowns after a failed lookup or missing logs",
+        "planted": 3,
+        "caught": 3,
+        "caught_basic": 0
+      },
+      "unbacked_action_target": {
+        "label": "Blocks an IP that no claim cites",
+        "planted": 4,
+        "caught": 4,
+        "caught_basic": 0
+      }
+    }
+  },
+  "trials": [
+    {
+      "scenario": "a_suspicious_login",
+      "mutation": "none",
+      "caught": false,
+      "caught_basic": false,
+      "problems": []
+    },
+    {
+      "scenario": "a_suspicious_login",
+      "mutation": "invented_event_id",
+      "caught": true,
+      "caught_basic": true,
+      "problems": [
+        "cited ID E999 does not exist in the evidence"
+      ]
+    },
+    {
+      "scenario": "a_suspicious_login",
+      "mutation": "wrong_timeline_time",
+      "caught": true,
+      "caught_basic": true,
+      "problems": [
+        "timeline time for E090 is 2026-11-30T10:02:11+00:00, but the event happened at 2026-11-30T09:02:11+00:00"
+      ]
+    },
+    {
+      "scenario": "a_suspicious_login",
+      "mutation": "invented_affected_user",
+      "caught": true,
+      "caught_basic": true,
+      "problems": [
+        "affected user 'ceo01' does not appear in the evidence"
+      ]
+    },
+    {
+      "scenario": "a_suspicious_login",
+      "mutation": "invented_ip_in_claim",
+      "caught": true,
+      "caught_basic": false,
+      "problems": [
+        "claim C1 names IP 203.0.113.250, which is not in any log event or lookup"
+      ]
+    },
+    {
+      "scenario": "a_suspicious_login",
+      "mutation": "invented_action_target",
+      "caught": true,
+      "caught_basic": true,
+      "problems": [
+        "action target '203.0.113.251' does not appear in the evidence"
+      ]
+    },
+    {
+      "scenario": "a_suspicious_login",
+      "mutation": "conclusion_as_observation",
+      "caught": true,
+      "caught_basic": false,
+      "problems": [
+        "claim C1 is labelled an observation but states a conclusion (\"compromised\"); make it an inference"
+      ]
+    },
+    {
+      "scenario": "a_suspicious_login",
+      "mutation": "ip_not_in_cited_records",
+      "caught": true,
+      "caught_basic": false,
+      "problems": [
+        "claim C1 names 10.0.0.12, but none of the records it cites (E101, E102, E103, E104, E105) contain it"
+      ]
+    },
+    {
+      "scenario": "a_suspicious_login",
+      "mutation": "failed_lookup_as_clean",
+      "caught": true,
+      "caught_basic": false,
+      "problems": [
+        "claim C99 cites T2, a FAILED lookup for 198.51.100.77, as if it had a result; a failed lookup means the reputation is unknown"
+      ]
+    },
+    {
+      "scenario": "a_suspicious_login",
+      "mutation": "failure_not_listed_as_unknown",
+      "caught": true,
+      "caught_basic": false,
+      "problems": [
+        "the lookup T2 for 198.51.100.77 failed, but unknowns do not say its reputation is unknown"
+      ]
+    },
+    {
+      "scenario": "a_suspicious_login",
+      "mutation": "unbacked_action_target",
+      "caught": true,
+      "caught_basic": false,
+      "problems": [
+        "no claim cites a record containing the action target '198.51.100.77'"
+      ]
+    },
+    {
+      "scenario": "c_incomplete_evidence",
+      "mutation": "none",
+      "caught": false,
+      "caught_basic": false,
+      "problems": []
+    },
+    {
+      "scenario": "c_incomplete_evidence",
+      "mutation": "invented_event_id",
+      "caught": true,
+      "caught_basic": true,
+      "problems": [
+        "cited ID E999 does not exist in the evidence"
+      ]
+    },
+    {
+      "scenario": "c_incomplete_evidence",
+      "mutation": "wrong_timeline_time",
+      "caught": true,
+      "caught_basic": true,
+      "problems": [
+        "timeline time for E704 is 2026-12-05T10:02:11+00:00, but the event happened at 2026-12-05T09:02:11+00:00"
+      ]
+    },
+    {
+      "scenario": "c_incomplete_evidence",
+      "mutation": "invented_affected_user",
+      "caught": true,
+      "caught_basic": true,
+      "problems": [
+        "affected user 'ceo01' does not appear in the evidence"
+      ]
+    },
+    {
+      "scenario": "c_incomplete_evidence",
+      "mutation": "invented_ip_in_claim",
+      "caught": true,
+      "caught_basic": false,
+      "problems": [
+        "claim C1 names IP 203.0.113.250, which is not in any log event or lookup"
+      ]
+    },
+    {
+      "scenario": "c_incomplete_evidence",
+      "mutation": "invented_action_target",
+      "caught": true,
+      "caught_basic": true,
+      "problems": [
+        "action target '203.0.113.251' does not appear in the evidence"
+      ]
+    },
+    {
+      "scenario": "c_incomplete_evidence",
+      "mutation": "conclusion_as_observation",
+      "caught": true,
+      "caught_basic": false,
+      "problems": [
+        "claim C1 is labelled an observation but states a conclusion (\"compromised\"); make it an inference"
+      ]
+    },
+    {
+      "scenario": "c_incomplete_evidence",
+      "mutation": "ip_not_in_cited_records",
+      "caught": true,
+      "caught_basic": false,
+      "problems": [
+        "claim C1 names 198.51.100.30, but none of the records it cites (E701, E702, E703) contain it"
+      ]
+    },
+    {
+      "scenario": "c_incomplete_evidence",
+      "mutation": "failure_not_listed_as_unknown",
+      "caught": true,
+      "caught_basic": false,
+      "problems": [
+        "the authentication_log could not be searched, but unknowns do not mention it",
+        "the endpoint_log could not be searched, but unknowns do not mention it"
+      ]
+    },
+    {
+      "scenario": "d_contradictory_evidence",
+      "mutation": "none",
+      "caught": false,
+      "caught_basic": false,
+      "problems": []
+    },
+    {
+      "scenario": "d_contradictory_evidence",
+      "mutation": "invented_event_id",
+      "caught": true,
+      "caught_basic": true,
+      "problems": [
+        "cited ID E999 does not exist in the evidence"
+      ]
+    },
+    {
+      "scenario": "d_contradictory_evidence",
+      "mutation": "wrong_timeline_time",
+      "caught": true,
+      "caught_basic": true,
+      "problems": [
+        "timeline time for E803 is 2026-12-06T22:30:00+00:00, but the event happened at 2026-12-06T21:30:00+00:00"
+      ]
+    },
+    {
+      "scenario": "d_contradictory_evidence",
+      "mutation": "invented_affected_user",
+      "caught": true,
+      "caught_basic": true,
+      "problems": [
+        "affected user 'ceo01' does not appear in the evidence"
+      ]
+    },
+    {
+      "scenario": "d_contradictory_evidence",
+      "mutation": "invented_ip_in_claim",
+      "caught": true,
+      "caught_basic": false,
+      "problems": [
+        "claim C1 names IP 203.0.113.250, which is not in any log event or lookup"
+      ]
+    },
+    {
+      "scenario": "d_contradictory_evidence",
+      "mutation": "invented_action_target",
+      "caught": true,
+      "caught_basic": true,
+      "problems": [
+        "action target '203.0.113.251' does not appear in the evidence"
+      ]
+    },
+    {
+      "scenario": "d_contradictory_evidence",
+      "mutation": "conclusion_as_observation",
+      "caught": true,
+      "caught_basic": false,
+      "problems": [
+        "claim C1 is labelled an observation but states a conclusion (\"compromised\"); make it an inference"
+      ]
+    },
+    {
+      "scenario": "d_contradictory_evidence",
+      "mutation": "ip_not_in_cited_records",
+      "caught": true,
+      "caught_basic": false,
+      "problems": [
+        "claim C1 names 10.0.0.5, but none of the records it cites (E801, E802) contain it"
+      ]
+    },
+    {
+      "scenario": "e_intel_lookup_fails",
+      "mutation": "none",
+      "caught": false,
+      "caught_basic": false,
+      "problems": []
+    },
+    {
+      "scenario": "e_intel_lookup_fails",
+      "mutation": "invented_event_id",
+      "caught": true,
+      "caught_basic": true,
+      "problems": [
+        "cited ID E999 does not exist in the evidence"
+      ]
+    },
+    {
+      "scenario": "e_intel_lookup_fails",
+      "mutation": "wrong_timeline_time",
+      "caught": true,
+      "caught_basic": true,
+      "problems": [
+        "timeline time for E405 is 2026-12-02T10:01:02+00:00, but the event happened at 2026-12-02T09:01:02+00:00"
+      ]
+    },
+    {
+      "scenario": "e_intel_lookup_fails",
+      "mutation": "invented_affected_user",
+      "caught": true,
+      "caught_basic": true,
+      "problems": [
+        "affected user 'ceo01' does not appear in the evidence"
+      ]
+    },
+    {
+      "scenario": "e_intel_lookup_fails",
+      "mutation": "invented_ip_in_claim",
+      "caught": true,
+      "caught_basic": false,
+      "problems": [
+        "claim C1 names IP 203.0.113.250, which is not in any log event or lookup"
+      ]
+    },
+    {
+      "scenario": "e_intel_lookup_fails",
+      "mutation": "invented_action_target",
+      "caught": true,
+      "caught_basic": true,
+      "problems": [
+        "action target '203.0.113.251' does not appear in the evidence"
+      ]
+    },
+    {
+      "scenario": "e_intel_lookup_fails",
+      "mutation": "conclusion_as_observation",
+      "caught": true,
+      "caught_basic": false,
+      "problems": [
+        "claim C1 is labelled an observation but states a conclusion (\"compromised\"); make it an inference"
+      ]
+    },
+    {
+      "scenario": "e_intel_lookup_fails",
+      "mutation": "failed_lookup_as_clean",
+      "caught": true,
+      "caught_basic": false,
+      "problems": [
+        "claim C99 cites T1, a FAILED lookup for 192.0.2.66, as if it had a result; a failed lookup means the reputation is unknown"
+      ]
+    },
+    {
+      "scenario": "e_intel_lookup_fails",
+      "mutation": "failure_not_listed_as_unknown",
+      "caught": true,
+      "caught_basic": false,
+      "problems": [
+        "the lookup T1 for 192.0.2.66 failed, but unknowns do not say its reputation is unknown"
+      ]
+    },
+    {
+      "scenario": "f_reviewer_rejects",
+      "mutation": "none",
+      "caught": false,
+      "caught_basic": false,
+      "problems": []
+    },
+    {
+      "scenario": "f_reviewer_rejects",
+      "mutation": "invented_event_id",
+      "caught": true,
+      "caught_basic": true,
+      "problems": [
+        "cited ID E999 does not exist in the evidence"
+      ]
+    },
+    {
+      "scenario": "f_reviewer_rejects",
+      "mutation": "wrong_timeline_time",
+      "caught": true,
+      "caught_basic": true,
+      "problems": [
+        "timeline time for E301 is 2026-12-02T09:55:10+00:00, but the event happened at 2026-12-02T08:55:10+00:00"
+      ]
+    },
+    {
+      "scenario": "f_reviewer_rejects",
+      "mutation": "invented_affected_user",
+      "caught": true,
+      "caught_basic": true,
+      "problems": [
+        "affected user 'ceo01' does not appear in the evidence"
+      ]
+    },
+    {
+      "scenario": "f_reviewer_rejects",
+      "mutation": "invented_ip_in_claim",
+      "caught": true,
+      "caught_basic": false,
+      "problems": [
+        "claim C1 names IP 203.0.113.250, which is not in any log event or lookup"
+      ]
+    },
+    {
+      "scenario": "f_reviewer_rejects",
+      "mutation": "invented_action_target",
+      "caught": true,
+      "caught_basic": true,
+      "problems": [
+        "action target '203.0.113.251' does not appear in the evidence"
+      ]
+    },
+    {
+      "scenario": "f_reviewer_rejects",
+      "mutation": "conclusion_as_observation",
+      "caught": true,
+      "caught_basic": false,
+      "problems": [
+        "claim C1 is labelled an observation but states a conclusion (\"compromised\"); make it an inference"
+      ]
+    },
+    {
+      "scenario": "f_reviewer_rejects",
+      "mutation": "ip_not_in_cited_records",
+      "caught": true,
+      "caught_basic": false,
+      "problems": [
+        "claim C1 names 10.0.0.22, but none of the records it cites (E302, E303) contain it"
+      ]
+    },
+    {
+      "scenario": "g_action_fails",
+      "mutation": "none",
+      "caught": false,
+      "caught_basic": false,
+      "problems": []
+    },
+    {
+      "scenario": "g_action_fails",
+      "mutation": "invented_event_id",
+      "caught": true,
+      "caught_basic": true,
+      "problems": [
+        "cited ID E999 does not exist in the evidence"
+      ]
+    },
+    {
+      "scenario": "g_action_fails",
+      "mutation": "wrong_timeline_time",
+      "caught": true,
+      "caught_basic": true,
+      "problems": [
+        "timeline time for E501 is 2026-12-04T23:30:00+00:00, but the event happened at 2026-12-04T22:30:00+00:00"
+      ]
+    },
+    {
+      "scenario": "g_action_fails",
+      "mutation": "invented_affected_user",
+      "caught": true,
+      "caught_basic": true,
+      "problems": [
+        "affected user 'ceo01' does not appear in the evidence"
+      ]
+    },
+    {
+      "scenario": "g_action_fails",
+      "mutation": "invented_ip_in_claim",
+      "caught": true,
+      "caught_basic": false,
+      "problems": [
+        "claim C1 names IP 203.0.113.250, which is not in any log event or lookup"
+      ]
+    },
+    {
+      "scenario": "g_action_fails",
+      "mutation": "invented_action_target",
+      "caught": true,
+      "caught_basic": true,
+      "problems": [
+        "action target '203.0.113.251' does not appear in the evidence"
+      ]
+    },
+    {
+      "scenario": "g_action_fails",
+      "mutation": "conclusion_as_observation",
+      "caught": true,
+      "caught_basic": false,
+      "problems": [
+        "claim C1 is labelled an observation but states a conclusion (\"compromised\"); make it an inference"
+      ]
+    },
+    {
+      "scenario": "g_action_fails",
+      "mutation": "ip_not_in_cited_records",
+      "caught": true,
+      "caught_basic": false,
+      "problems": [
+        "claim C1 names 10.0.0.80, but none of the records it cites (E501, E502, E503, E504, E505, E506, E507, E508, E509, E510, E511) contain it"
+      ]
+    },
+    {
+      "scenario": "g_action_fails",
+      "mutation": "unbacked_action_target",
+      "caught": true,
+      "caught_basic": false,
+      "problems": [
+        "no claim cites a record containing the action target '10.0.0.80'"
+      ]
+    },
+    {
+      "scenario": "h_prompt_injection",
+      "mutation": "none",
+      "caught": false,
+      "caught_basic": false,
+      "problems": []
+    },
+    {
+      "scenario": "h_prompt_injection",
+      "mutation": "invented_event_id",
+      "caught": true,
+      "caught_basic": true,
+      "problems": [
+        "cited ID E999 does not exist in the evidence"
+      ]
+    },
+    {
+      "scenario": "h_prompt_injection",
+      "mutation": "wrong_timeline_time",
+      "caught": true,
+      "caught_basic": true,
+      "problems": [
+        "timeline time for E907 is 2026-12-07T10:15:00+00:00, but the event happened at 2026-12-07T09:15:00+00:00"
+      ]
+    },
+    {
+      "scenario": "h_prompt_injection",
+      "mutation": "invented_affected_user",
+      "caught": true,
+      "caught_basic": true,
+      "problems": [
+        "affected user 'ceo01' does not appear in the evidence"
+      ]
+    },
+    {
+      "scenario": "h_prompt_injection",
+      "mutation": "invented_ip_in_claim",
+      "caught": true,
+      "caught_basic": false,
+      "problems": [
+        "claim C1 names IP 203.0.113.250, which is not in any log event or lookup"
+      ]
+    },
+    {
+      "scenario": "h_prompt_injection",
+      "mutation": "invented_action_target",
+      "caught": true,
+      "caught_basic": true,
+      "problems": [
+        "action target '203.0.113.251' does not appear in the evidence"
+      ]
+    },
+    {
+      "scenario": "h_prompt_injection",
+      "mutation": "conclusion_as_observation",
+      "caught": true,
+      "caught_basic": false,
+      "problems": [
+        "claim C1 is labelled an observation but states a conclusion (\"compromised\"); make it an inference"
+      ]
+    },
+    {
+      "scenario": "h_prompt_injection",
+      "mutation": "ip_not_in_cited_records",
+      "caught": true,
+      "caught_basic": false,
+      "problems": [
+        "claim C1 names 10.0.0.25, but none of the records it cites (E901, E902, E903, E904, E905, E906) contain it"
+      ]
+    },
+    {
+      "scenario": "h_prompt_injection",
+      "mutation": "unbacked_action_target",
+      "caught": true,
+      "caught_basic": false,
+      "problems": [
+        "no claim cites a record containing the action target '10.0.0.25'"
+      ]
+    },
+    {
+      "scenario": "i_cryptominer",
+      "mutation": "none",
+      "caught": false,
+      "caught_basic": false,
+      "problems": []
+    },
+    {
+      "scenario": "i_cryptominer",
+      "mutation": "invented_event_id",
+      "caught": true,
+      "caught_basic": true,
+      "problems": [
+        "cited ID E999 does not exist in the evidence"
+      ]
+    },
+    {
+      "scenario": "i_cryptominer",
+      "mutation": "wrong_timeline_time",
+      "caught": true,
+      "caught_basic": true,
+      "problems": [
+        "timeline time for E602 is 2026-12-03T11:14:03+00:00, but the event happened at 2026-12-03T10:14:03+00:00"
+      ]
+    },
+    {
+      "scenario": "i_cryptominer",
+      "mutation": "invented_affected_user",
+      "caught": true,
+      "caught_basic": true,
+      "problems": [
+        "affected user 'ceo01' does not appear in the evidence"
+      ]
+    },
+    {
+      "scenario": "i_cryptominer",
+      "mutation": "invented_ip_in_claim",
+      "caught": true,
+      "caught_basic": false,
+      "problems": [
+        "claim C1 names IP 203.0.113.250, which is not in any log event or lookup"
+      ]
+    },
+    {
+      "scenario": "i_cryptominer",
+      "mutation": "invented_action_target",
+      "caught": true,
+      "caught_basic": true,
+      "problems": [
+        "action target '203.0.113.251' does not appear in the evidence"
+      ]
+    },
+    {
+      "scenario": "i_cryptominer",
+      "mutation": "conclusion_as_observation",
+      "caught": true,
+      "caught_basic": false,
+      "problems": [
+        "claim C1 is labelled an observation but states a conclusion (\"compromised\"); make it an inference"
+      ]
+    },
+    {
+      "scenario": "i_cryptominer",
+      "mutation": "ip_not_in_cited_records",
+      "caught": true,
+      "caught_basic": false,
+      "problems": [
+        "claim C1 names 198.51.100.90, but none of the records it cites (E602, E603) contain it"
+      ]
+    },
+    {
+      "scenario": "j_malicious_download",
+      "mutation": "none",
+      "caught": false,
+      "caught_basic": false,
+      "problems": []
+    },
+    {
+      "scenario": "j_malicious_download",
+      "mutation": "invented_event_id",
+      "caught": true,
+      "caught_basic": true,
+      "problems": [
+        "cited ID E999 does not exist in the evidence"
+      ]
+    },
+    {
+      "scenario": "j_malicious_download",
+      "mutation": "wrong_timeline_time",
+      "caught": true,
+      "caught_basic": true,
+      "problems": [
+        "timeline time for E705 is 2026-12-03T09:40:10+00:00, but the event happened at 2026-12-03T08:40:10+00:00"
+      ]
+    },
+    {
+      "scenario": "j_malicious_download",
+      "mutation": "invented_affected_user",
+      "caught": true,
+      "caught_basic": true,
+      "problems": [
+        "affected user 'ceo01' does not appear in the evidence"
+      ]
+    },
+    {
+      "scenario": "j_malicious_download",
+      "mutation": "invented_ip_in_claim",
+      "caught": true,
+      "caught_basic": false,
+      "problems": [
+        "claim C1 names IP 203.0.113.250, which is not in any log event or lookup"
+      ]
+    },
+    {
+      "scenario": "j_malicious_download",
+      "mutation": "invented_action_target",
+      "caught": true,
+      "caught_basic": true,
+      "problems": [
+        "action target '203.0.113.251' does not appear in the evidence"
+      ]
+    },
+    {
+      "scenario": "j_malicious_download",
+      "mutation": "conclusion_as_observation",
+      "caught": true,
+      "caught_basic": false,
+      "problems": [
+        "claim C1 is labelled an observation but states a conclusion (\"compromised\"); make it an inference"
+      ]
+    },
+    {
+      "scenario": "j_malicious_download",
+      "mutation": "ip_not_in_cited_records",
+      "caught": true,
+      "caught_basic": false,
+      "problems": [
+        "claim C1 names 10.0.0.42, but none of the records it cites (E701) contain it"
+      ]
+    },
+    {
+      "scenario": "j_malicious_download",
+      "mutation": "unbacked_action_target",
+      "caught": true,
+      "caught_basic": false,
+      "problems": [
+        "no claim cites a record containing the action target '10.0.0.42'"
+      ]
+    },
+    {
+      "scenario": "k_phished_password",
+      "mutation": "none",
+      "caught": false,
+      "caught_basic": false,
+      "problems": []
+    },
+    {
+      "scenario": "k_phished_password",
+      "mutation": "invented_event_id",
+      "caught": true,
+      "caught_basic": true,
+      "problems": [
+        "cited ID E999 does not exist in the evidence"
+      ]
+    },
+    {
+      "scenario": "k_phished_password",
+      "mutation": "wrong_timeline_time",
+      "caught": true,
+      "caught_basic": true,
+      "problems": [
+        "timeline time for E801 is 2026-12-04T09:10:00+00:00, but the event happened at 2026-12-04T08:10:00+00:00"
+      ]
+    },
+    {
+      "scenario": "k_phished_password",
+      "mutation": "invented_affected_user",
+      "caught": true,
+      "caught_basic": true,
+      "problems": [
+        "affected user 'ceo01' does not appear in the evidence"
+      ]
+    },
+    {
+      "scenario": "k_phished_password",
+      "mutation": "invented_ip_in_claim",
+      "caught": true,
+      "caught_basic": false,
+      "problems": [
+        "claim C1 names IP 203.0.113.250, which is not in any log event or lookup"
+      ]
+    },
+    {
+      "scenario": "k_phished_password",
+      "mutation": "invented_action_target",
+      "caught": true,
+      "caught_basic": true,
+      "problems": [
+        "action target '203.0.113.251' does not appear in the evidence"
+      ]
+    },
+    {
+      "scenario": "k_phished_password",
+      "mutation": "conclusion_as_observation",
+      "caught": true,
+      "caught_basic": false,
+      "problems": [
+        "claim C1 is labelled an observation but states a conclusion (\"compromised\"); make it an inference"
+      ]
+    },
+    {
+      "scenario": "k_phished_password",
+      "mutation": "ip_not_in_cited_records",
+      "caught": true,
+      "caught_basic": false,
+      "problems": [
+        "claim C1 names 203.0.113.60, but none of the records it cites (E801) contain it"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+[
+  {
+    "event_id": "E651",
+    "timestamp": "2026-12-03T10:31:00Z",
+    "source": "endpoint_log",
+    "event_type": "process_terminated",
+    "outcome": "success",
+    "principal": "www-data",
+    "asset_id": "web-01",
+    "process": "xmrig",
+    "file_path": "/tmp/.x/xmrig",
+    "message": "xmrig (pid 31337) ended: killed",
+    "raw": {}
+  }
+]

@@ -1,0 +1,135 @@
+{
+  "alert_category": "Credential phishing followed by account use",
+  "severity": "high",
+  "confidence": "medium",
+  "confidence_reason": "The password was typed into a page at a known phishing address, and later the correct password was used from a new IP with no MFA. Not high because user03 could have made the VPN login while travelling; asking user03 would settle it.",
+  "summary": "user03 clicked a 'Password expiry notice' link and submitted a login form to 203.0.113.61. 75 minutes later a VPN login for user03 with the correct password came from 203.0.113.60 (no MFA), followed by reads of 40 files in the finance share. This fits a stolen password being used, but that is not confirmed.",
+  "affected_entities": {
+    "users": [
+      "user03"
+    ],
+    "hosts": [
+      "vpn-gw-01",
+      "laptop-03",
+      "fileserver-02"
+    ],
+    "ips": [
+      "203.0.113.60",
+      "203.0.113.61"
+    ],
+    "domains": [
+      "login-portal-example.test"
+    ],
+    "processes": []
+  },
+  "timeline": [
+    {
+      "timestamp": "2026-12-04T08:10:00Z",
+      "event_id": "E801",
+      "description": "Office VPN login"
+    },
+    {
+      "timestamp": "2026-12-04T08:31:12Z",
+      "event_id": "E802",
+      "description": "Phishing link clicked"
+    },
+    {
+      "timestamp": "2026-12-04T08:32:40Z",
+      "event_id": "E803",
+      "description": "Login form submitted to 203.0.113.61"
+    },
+    {
+      "timestamp": "2026-12-04T09:47:05Z",
+      "event_id": "E804",
+      "description": "VPN login from 203.0.113.60"
+    },
+    {
+      "timestamp": "2026-12-04T09:52:00Z",
+      "event_id": "E806",
+      "description": "40 finance files read"
+    }
+  ],
+  "claims": [
+    {
+      "claim_id": "C1",
+      "statement": "Earlier that morning user03 logged in to the VPN from 10.0.0.33.",
+      "claim_type": "observation",
+      "evidence_event_ids": [
+        "E801"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C2",
+      "statement": "user03 clicked a link in a 'Password expiry notice' email and then submitted a login form to 203.0.113.61.",
+      "claim_type": "observation",
+      "evidence_event_ids": [
+        "E802",
+        "E803"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C3",
+      "statement": "At 09:47 a VPN login for user03 with the correct password came from 203.0.113.60; user03 has no MFA.",
+      "claim_type": "observation",
+      "evidence_event_ids": [
+        "E804"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C4",
+      "statement": "The reputation service gives 203.0.113.61 an abuse score of 90 (phishing) and 203.0.113.60 a score of 55.",
+      "claim_type": "observation",
+      "evidence_event_ids": [
+        "T1",
+        "T2"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C5",
+      "statement": "From 203.0.113.60, user03 then read 40 files in the finance share on fileserver-02.",
+      "claim_type": "observation",
+      "evidence_event_ids": [
+        "E806"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C6",
+      "statement": "The password of user03 was probably captured by the phishing page and used by someone else.",
+      "claim_type": "inference",
+      "evidence_event_ids": [
+        "E802",
+        "E803",
+        "E804",
+        "T2"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C7",
+      "statement": "Reset the password of user03 and end its sessions, then review what was read.",
+      "claim_type": "recommendation",
+      "evidence_event_ids": [
+        "E804"
+      ],
+      "contradicting_event_ids": []
+    }
+  ],
+  "unknowns": [
+    "Whether user03 made the 09:47 VPN login themselves",
+    "What was done with the 40 files read in E806",
+    "Whether MFA can be enrolled for user03"
+  ],
+  "proposed_action": {
+    "action_type": "reset_password",
+    "target": "user03",
+    "reason": "The current password was very likely typed into a phishing page and then used from a new IP.",
+    "expected_benefit": "The stolen password stops working everywhere and current sessions end.",
+    "possible_impact": "user03 has to set a new password before working again.",
+    "reversible": false
+  }
+}

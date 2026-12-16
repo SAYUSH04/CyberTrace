@@ -6,19 +6,25 @@ three small Docker containers that cannot reach the internet or your home networ
 
 | Container | IP | What it does |
 | --- | --- | --- |
-| `ct-lab-target` (hostname `lab-server-01`) | 198.51.100.10 | Ubuntu with an SSH server. rsyslog writes a real `/var/log/auth.log`. Has `iptables`. Accounts `alice` (weak password on purpose) and `bob` |
-| `ct-lab-attacker` | 198.51.100.66 | Tries passwords against the server over SSH (`/lab/brute.sh`) |
+| `ct-lab-target` (hostname `lab-server-01`) | 198.51.100.10 | Ubuntu with an SSH server. rsyslog writes a real `/var/log/auth.log`. A tiny endpoint sensor (Day 15) writes new programs and new files to `/var/log/lab-sensor.log`. Has `iptables`. Accounts `alice` (weak password on purpose) and `bob` |
+| `ct-lab-attacker` | 198.51.100.66 | Tries passwords against the server over SSH (`/lab/brute.sh`). With a found password it can plant a fake miner (`/lab/malware.sh`: a renamed copy of `sleep`, harmless) |
 | `ct-lab-employee` | 198.51.100.20 | Logs in normally as alice, so the logs contain a normal login to compare with |
 
 What happens in a lab demo:
 
 1. The attacker really guesses passwords over SSH. sshd writes real lines to auth.log.
-2. **Check the lab for attacks** (dashboard button, or `python scripts/lab.py detect`) reads auth.log, turns each line into an event, and runs a detection rule: 5 or more failed SSH logins from one IP within 5 minutes. Each new attack becomes a case.
+2. **Check the lab for attacks** (dashboard button, or `python scripts/lab.py detect`) reads auth.log and the sensor log, turns each line into an event, and runs three detection rules. Each new attack becomes a case.
+   - `LAB-SSH-BRUTE`: 5 or more failed SSH logins from one IP within 5 minutes (high if a success follows)
+   - `LAB-EXEC-TMP`: a program started from a temporary or hidden folder (`/tmp/`, `/dev/shm/`, `.something/`)
+   - `LAB-FILE-TMP`: an executable file appeared there but has not run
 3. The agent investigates the real events. The evidence check and policy pre-check run exactly as for scenarios.
 4. When you approve, CyberTrace **really** changes the lab server:
    - `block_ip` adds `iptables -A CT-BLOCK -s <ip> -j DROP`
    - `disable_account` runs `usermod -L <user>` and ends the user's sessions
    - `isolate_host` drops all incoming traffic except loopback
+   - `kill_process` runs `pkill -KILL -x <name>` (Day 15)
+   - `quarantine_file` moves the file to `/var/quarantine/<sha256>` with no permissions (Day 15)
+   - `reset_password` sets a random password nobody sees, forces a change at next login, and ends sessions (Day 15)
 5. The **post-action check** is also real. It reads the firewall rule or account status, asks the attacker machine to try again, then reads auth.log and the firewall's dropped-packet counter. The case shows each piece as evidence (`E9000x` records), plus the exact commands that ran.
 
 `198.51.100.0/24` is a documentation range. CyberTrace treats it as "the internet", so the policy allows blocking those IPs. The lab network is marked `internal` in `lab/docker-compose.yml`, so nothing in it can reach outside, and no ports are opened on your computer. The backend talks to the containers only through `docker exec`.
@@ -50,10 +56,13 @@ From the `backend` folder with the venv active (`source ../.venv/bin/activate`):
 ```bash
 python scripts/lab.py up                 # first time: builds the images, takes 2-5 minutes
 python scripts/lab.py demo               # attack, detect, approve, block, check: all in the terminal
-python scripts/lab.py demo --succeed     # the attacker finds alice's password, so the agent proposes locking alice
+python scripts/lab.py demo --kind stolen    # the attacker finds alice's password: the agent proposes locking alice
+python scripts/lab.py demo --kind malware   # ...then runs a fake miner from /tmp/.cache: kill_process
+python scripts/lab.py demo --kind dropper   # ...only drops the file: quarantine_file
 ```
 
 Each `demo` prints the commands that ran and ends with `post-action check: effective: ...`.
+Run `python scripts/lab.py up` again after pulling Day 15, so the target image gets the sensor.
 
 ### With the dashboard (for the real demo)
 
@@ -63,6 +72,7 @@ Start the backend and dashboard as usual (see the README). The case list now has
 python scripts/lab.py reset              # clean start: no blocks, no locks, empty auth.log
 python scripts/lab.py normal             # alice logs in normally from 198.51.100.20
 python scripts/lab.py attack --succeed   # the attack (about 30 seconds)
+python scripts/lab.py plant              # optional (Day 15): log in with the stolen password and start a fake miner
 ```
 
 Click **Check the lab for attacks**. The new case opens. Read the report, then approve. The Outcome box shows **real change in the lab**, the commands, and the post-action check. Then prove it from the terminal:
@@ -79,8 +89,8 @@ With `LLM_PROVIDER=fake`, lab cases use an offline rule-based analyst (`backend/
 
 | Command | What it does |
 | --- | --- |
-| `python scripts/lab.py status` | Blocked IPs, locked accounts, isolation |
-| `python scripts/lab.py reset` | Remove CyberTrace's firewall rules, unlock accounts, empty auth.log |
+| `python scripts/lab.py status` | Blocked IPs, locked accounts, isolation, quarantined files |
+| `python scripts/lab.py reset` | Remove CyberTrace's firewall rules, unlock accounts, restore the lab passwords, remove the fake miner and the quarantine, empty both logs |
 | `python scripts/lab.py down` | Stop and delete the containers (the images stay, so `up` is quick next time) |
 | `docker exec -it ct-lab-target bash` | Open a shell on the lab server and look around |
 

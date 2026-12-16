@@ -1,0 +1,16 @@
+[
+  {
+    "event_id": "E851",
+    "timestamp": "2026-12-04T10:20:00Z",
+    "source": "authentication_log",
+    "event_type": "failed_login",
+    "outcome": "failure",
+    "principal": "user03",
+    "asset_id": "vpn-gw-01",
+    "source_ip": "203.0.113.60",
+    "message": "VPN login refused: wrong password (the old password)",
+    "raw": {
+      "old_password": true
+    }
+  }
+]

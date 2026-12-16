@@ -82,4 +82,7 @@ def read_auth_log() -> str:
 
 
 def lab_events() -> list[NormalisedEvent]:
-    return parse_auth_log(read_auth_log())
+    """auth.log plus the endpoint sensor's log (Day 15), oldest first."""
+    from .sensor import parse_sensor_log, read_sensor_log
+
+    return sorted(parse_auth_log(read_auth_log()) + parse_sensor_log(read_sensor_log()), key=lambda e: e.timestamp)

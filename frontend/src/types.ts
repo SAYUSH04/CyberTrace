@@ -5,7 +5,8 @@ export type CaseStatus =
   | 'ACTION_EXECUTED' | 'ESCALATED' | 'CLOSED' | 'FAILED'
 
 export type Severity = 'info' | 'low' | 'medium' | 'high' | 'critical' | 'unknown'
-export type ActionType = 'block_ip' | 'disable_account' | 'isolate_host' | 'escalate_to_analyst' | 'no_action'
+export type ActionType = 'block_ip' | 'disable_account' | 'isolate_host' | 'kill_process' | 'quarantine_file'
+  | 'reset_password' | 'escalate_to_analyst' | 'no_action'
 
 export interface Entities {
   users: string[]; hosts: string[]; ips: string[]; domains: string[]; processes: string[]
@@ -98,6 +99,6 @@ export interface DecisionIn {
 // Day 14: the Docker attack lab
 export interface LabStatus {
   running: boolean; error?: string; log_events?: number
-  blocked_ips?: string[]; locked_accounts?: string[]; isolated?: boolean
+  blocked_ips?: string[]; locked_accounts?: string[]; isolated?: boolean; quarantined_files?: string[]
 }
 export interface LabDetectResult { log_events: number; alerts_found: number; new_case_ids: string[]; already_open: string[] }

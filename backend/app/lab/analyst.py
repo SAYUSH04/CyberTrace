@@ -22,6 +22,8 @@ def _hm(ts: str) -> str:
 def lab_report(prompt: str) -> str:
     evidence = json.loads(EVIDENCE_RE.search(prompt).group(1))
     alert, events, intel = evidence["alert"], evidence["log_events"], evidence["threat_intel"]
+    if alert.get("raw", {}).get("rule_id") in ("LAB-EXEC-TMP", "LAB-FILE-TMP"):
+        return _program_report(alert, events)
     ip, host = alert.get("source_ip"), alert.get("host")
     matched = set(alert.get("raw", {}).get("matched_events", []))
     failures = [e for e in events if e["event_id"] in matched and e["event_type"] == "failed_login"]
@@ -101,3 +103,77 @@ def lab_report(prompt: str) -> str:
         "affected_entities": {"users": users, "hosts": [host] if host else [], "ips": [ip] if ip else [],
                               "domains": [], "processes": ["sshd"]},
         "timeline": timeline, "claims": claims, "unknowns": unknowns, "proposed_action": action})
+
+
+def _program_report(alert: dict, events: list[dict]) -> str:
+    """Day 15: a program (or an executable file) in a hidden or temporary folder."""
+    path, user, host = alert["raw"]["path"], alert.get("user"), alert.get("host")
+    started = next((e for e in events if e["event_type"] == "process_start" and e.get("file_path") == path), None)
+    created = next((e for e in events if e["event_type"] == "file_created" and e.get("file_path") == path), None)
+    login = None
+    anchor = (started or created)["timestamp"]
+    for e in events:  # the user's most recent SSH login before it
+        if e["event_type"] == "successful_login" and e.get("principal") == user and e["timestamp"] <= anchor:
+            login = e
+    name = started["process"] if started else path.rsplit("/", 1)[-1]
+    claims, timeline = [], []
+    if created:
+        claims.append({"claim_id": f"C{len(claims) + 1}", "claim_type": "observation",
+                       "evidence_event_ids": [created["event_id"]], "contradicting_event_ids": [],
+                       "statement": f"An executable file {path} owned by {user} appeared on {host}."})
+        timeline.append({"timestamp": created["timestamp"], "event_id": created["event_id"],
+                         "description": f"Executable {path} created"})
+    if started:
+        claims.append({"claim_id": f"C{len(claims) + 1}", "claim_type": "observation",
+                       "evidence_event_ids": [started["event_id"]], "contradicting_event_ids": [],
+                       "statement": f"A program named {name} started from {path} as {user}."})
+        timeline.append({"timestamp": started["timestamp"], "event_id": started["event_id"],
+                         "description": f"{name} started from {path}"})
+    if login:
+        claims.append({"claim_id": f"C{len(claims) + 1}", "claim_type": "observation",
+                       "evidence_event_ids": [login["event_id"]], "contradicting_event_ids": [],
+                       "statement": f"Before that, {user} logged in over SSH from {login['source_ip']}."})
+        timeline.insert(0, {"timestamp": login["timestamp"], "event_id": login["event_id"],
+                            "description": f"SSH login for {user} from {login['source_ip']}"})
+    own = [e["event_id"] for e in (created, started) if e]
+    claims.append({"claim_id": f"C{len(claims) + 1}", "claim_type": "inference", "evidence_event_ids": own,
+                   "contradicting_event_ids": [],
+                   "statement": f"A program kept in a hidden temporary folder under a system-like name ({name}) "
+                                "is probably unwanted software rather than something the user installed."})
+    unknowns = ["What the program does: the sensor records that it runs, not its behaviour",
+                f"Whether {user} put the file there themselves"]
+    if started:
+        claims.append({"claim_id": f"C{len(claims) + 1}", "claim_type": "recommendation",
+                       "evidence_event_ids": [started["event_id"]], "contradicting_event_ids": [],
+                       "statement": f"Stop the running {name} now; quarantine {path} afterwards so it cannot start again."})
+        unknowns.append(f"The file {path} stays on disk after the process is killed until it is quarantined")
+        action = {"action_type": "kill_process", "target": name,
+                  "reason": f"{name} is running from {path}, a hidden temporary folder.",
+                  "expected_benefit": f"Stops whatever {name} is doing right now.",
+                  "possible_impact": f"If {name} is a legitimate tool of {user}, their work in it is lost.",
+                  "reversible": False}
+        severity, confidence = "high", "medium"
+        summary = (f"{name} started on {host} as {user} from {path}, a hidden temporary folder"
+                   f"{', shortly after an SSH login from ' + login['source_ip'] if login else ''}. "
+                   "Programs in such folders are a common sign of unwanted software, but what it does is unknown.")
+    else:
+        claims.append({"claim_id": f"C{len(claims) + 1}", "claim_type": "recommendation",
+                       "evidence_event_ids": [created["event_id"]], "contradicting_event_ids": [],
+                       "statement": f"Quarantine {path} before it is run."})
+        action = {"action_type": "quarantine_file", "target": path,
+                  "reason": f"{path} is an executable in a hidden temporary folder and has not run yet.",
+                  "expected_benefit": "The file can no longer be run, and it is kept (by its hash) for analysis.",
+                  "possible_impact": f"If {user} needs this file, it has to be restored from quarantine.",
+                  "reversible": True}
+        severity, confidence = "medium", "medium"
+        summary = f"A new executable {path} owned by {user} appeared on {host}. It has not been run."
+    return json.dumps({
+        "alert_category": "Suspicious program", "severity": severity, "confidence": confidence,
+        "confidence_reason": "The location and name are typical of unwanted software, but nothing shows what the "
+                             "program does. A hash reputation lookup or the program's network activity would change it.",
+        "summary": summary,
+        "affected_entities": {"users": [user] if user else [], "hosts": [host] if host else [],
+                              "ips": [login["source_ip"]] if login else [], "domains": [],
+                              "processes": [name] if started else []},
+        "timeline": sorted(timeline, key=lambda t: t["timestamp"]), "claims": claims, "unknowns": unknowns,
+        "proposed_action": action})

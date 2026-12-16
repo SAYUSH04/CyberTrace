@@ -35,6 +35,7 @@ class NormalisedEvent(StrictModel):
     source_ip: str | None = None
     destination: str | None = None
     process: str | None = None
+    file_path: str | None = Field(default=None, description="File involved (Day 15), e.g. /tmp/.x/miner")
     message: str | None = None
     severity_original: str | None = None
     raw: dict[str, Any] = Field(default_factory=dict)

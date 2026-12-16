@@ -13,7 +13,7 @@ Day 10, claim by claim (the checks above only show that cited IDs exist, not tha
 7. an observation or inference citing a FAILED threat-intel lookup says the result is unknown, never
    clean or bad
 8. failed lookups and log sources that were down are listed under unknowns
-9. a target action (block, disable, isolate) is backed by a claim whose cited records contain the target
+9. a target action (block, disable, isolate, kill, quarantine, reset) is backed by a claim whose cited records contain the target
 
 Warnings (shown to the reviewer, do not block approval):
 - an inference or recommendation names an IP, user or host that none of its cited records contain
@@ -43,7 +43,7 @@ NO_TARGET_ACTIONS = {ActionType.ESCALATE_TO_ANALYST, ActionType.NO_ACTION}
 def _known_values(alert: AlertIn, events: list[NormalisedEvent], intel: list[IntelResult]) -> set[str]:
     values = {v for v in (alert.user, alert.host, alert.source_ip) if v}
     for e in events:
-        values.update(v for v in (e.principal, e.asset_id, e.source_ip) if v)
+        values.update(v for v in (e.principal, e.asset_id, e.source_ip, e.process, e.file_path) if v)
         if e.destination:
             values.add(e.destination)
             values.add(e.destination.rsplit(":", 1)[0])  # "198.51.100.77:443" -> "198.51.100.77"

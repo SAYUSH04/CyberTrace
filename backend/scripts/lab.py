@@ -9,7 +9,13 @@ From the backend folder (venv active, Docker running):
     python scripts/lab.py detect             # read auth.log, open a case per attack (same as the dashboard button)
     python scripts/lab.py status             # blocked IPs and locked accounts on the lab server
     python scripts/lab.py reset              # undo all blocks/locks and clear auth.log
-    python scripts/lab.py demo [--succeed]   # all of the above end to end, approving the proposal
+    python scripts/lab.py plant              # after attack --succeed: log in with the stolen password, run a fake miner
+    python scripts/lab.py plant --drop-only  # ...only copy the file, do not run it
+    python scripts/lab.py demo [--kind K]    # all of the above end to end, approving the proposal. K is one of:
+        guess    password guessing, no success          -> block_ip
+        stolen   guessing, then a successful login      -> disable_account
+        malware  stolen password, then a running miner  -> kill_process
+        dropper  stolen password, then a file only      -> quarantine_file
     python scripts/lab.py down               # stop and remove the containers
 
 Everything stays inside the lab's internal Docker network.
@@ -58,6 +64,20 @@ def attack(succeed: bool) -> None:
     print("  " + out.strip().replace("\n", "\n  "))
 
 
+def plant(drop_only: bool) -> None:
+    out = run(settings.lab_attacker_container, ["/lab/malware.sh", *(["--drop-only"] if drop_only else [])],
+              timeout=60).output.strip()
+    print(f"attacker plants a fake miner{' (file only)' if drop_only else ''}: {out}")
+
+
+KINDS = {  # demo kind -> (attack succeeds, plant, rule of the case to approve)
+    "guess": (False, None, "LAB-SSH-BRUTE"),
+    "stolen": (True, None, "LAB-SSH-BRUTE"),
+    "malware": (True, "run", "LAB-EXEC-TMP"),
+    "dropper": (True, "drop", "LAB-FILE-TMP"),
+}
+
+
 def detect(client: TestClient) -> list[dict]:
     r = client.post("/api/lab/detect")
     r.raise_for_status()
@@ -77,15 +97,21 @@ def detect(client: TestClient) -> list[dict]:
     return cases
 
 
-def demo(client: TestClient, succeed: bool) -> int:
+def demo(client: TestClient, kind: str) -> int:
+    succeed, planted, rule = KINDS[kind]
     print("resetting the lab:", ", ".join(reset_lab()))
     normal()
     attack(succeed)
-    cases = detect(client)
+    if planted:
+        time.sleep(1)
+        plant(planted == "drop")
+        time.sleep(2)  # let the sensor see it
+    cases = [c for c in detect(client) if c["alert"]["raw"].get("rule_id") == rule]
     if len(cases) != 1 or cases[0]["status"] != "NEEDS_REVIEW":
-        print("Expected exactly one case waiting for review.")
+        print(f"Expected exactly one {rule} case waiting for review.")
         return 1
     case = cases[0]
+    print(f"approving {case['case_id']}...")
     proposal = case["agent_result"]["proposed_action"]
     body = {"decision": "approve", "action_type": proposal["action_type"], "target": proposal["target"],
             "reviewer": settings.reviewer_username, "reason": "lab demo", "report_version": case["report_version"]}
@@ -106,8 +132,11 @@ def demo(client: TestClient, succeed: bool) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=["up", "down", "normal", "attack", "detect", "status", "reset", "demo"])
-    parser.add_argument("--succeed", action="store_true", help="attack/demo: the attacker finds the password")
+    parser.add_argument("command", choices=["up", "down", "normal", "attack", "plant", "detect", "status", "reset", "demo"])
+    parser.add_argument("--succeed", action="store_true", help="attack: the attacker finds the password "
+                        "(demo: same as --kind stolen)")
+    parser.add_argument("--drop-only", action="store_true", help="plant: copy the file but do not run it")
+    parser.add_argument("--kind", choices=list(KINDS), default=None, help="demo: which attack (default guess)")
     args = parser.parse_args()
 
     if args.command == "up":
@@ -122,6 +151,8 @@ def main() -> int:
             normal()
         elif args.command == "attack":
             attack(args.succeed)
+        elif args.command == "plant":
+            plant(args.drop_only)
         elif args.command == "status":
             print(json.dumps(lab_state(), indent=2))
         elif args.command == "reset":
@@ -131,7 +162,7 @@ def main() -> int:
                 if args.command == "detect":
                     detect(client)
                     return 0
-                return demo(client, args.succeed)
+                return demo(client, args.kind or ("stolen" if args.succeed else "guess"))
     except LabUnavailable as exc:
         print(f"Lab not available: {exc}")
         return 1
