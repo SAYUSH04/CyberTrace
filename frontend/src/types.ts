@@ -46,7 +46,11 @@ export interface IntelResult {
   intel_id: string; indicator: string; status: 'found' | 'not_found' | 'error'; source: string
   abuse_confidence_score: number | null; total_reports: number | null
   country: string | null; usage_type: string | null; error: string | null; retrieved_at: string
+  isp?: string | null; domain?: string | null; last_reported_at?: string | null
 }
+
+// Day 16: ATT&CK technique matched by a code rule
+export interface AttackTechnique { technique_id: string; name: string; tactic: string; url: string; event_ids: string[]; why: string }
 
 export interface EvidenceCheck {
   valid: boolean; cited_event_ids: string[]; missing_event_ids: string[]; problems: string[]; warnings: string[]; flagged_claim_ids?: string[]
@@ -62,6 +66,7 @@ export interface Decision {
 export interface Case {
   case_id: string; status: CaseStatus; alert: Alert; log_source: string
   related_event_ids: string[]; unavailable_sources: Record<string, string>; threat_intel: IntelResult[]
+  attack_techniques?: AttackTechnique[]
   agent_result: AgentResult | null; agent_model: string | null
   evidence_check: EvidenceCheck | null; decision: Decision | null
   report_version: number; report_created_at: string | null

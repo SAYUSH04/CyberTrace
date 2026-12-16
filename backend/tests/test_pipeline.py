@@ -30,8 +30,9 @@ def test_alert_reaches_needs_review_with_a_checked_report(client):
     assert case["evidence_check"]["valid"] is True
     assert [t["status"] for t in case["threat_intel"]] == ["found", "error"]
     assert stages(client, case["case_id"]) == [
-        "intake", "log_search", "status", "threat_intel", "agent", "evidence_check", "policy_precheck", "report",
-        "status"]
+        "intake", "log_search", "status", "threat_intel", "attack_mapping", "agent", "evidence_check",
+        "policy_precheck", "report", "status"]
+    assert [t["technique_id"] for t in case["attack_techniques"]] == ["T1110.001", "T1078", "T1059.001", "T1087.001"]
     assert case["report_version"] == 1 and case["report_history"] == []
     assert case["policy_precheck"]["allowed"] is True
 

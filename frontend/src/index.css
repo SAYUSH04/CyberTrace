@@ -62,3 +62,4 @@ ol.timeline li { padding: 3px 0; }
 /* Day 14: lab */
 pre.commands { background: #0f172a; color: #e2e8f0; padding: 8px 12px; border-radius: 8px; font-size: 12px; overflow-x: auto; }
 .lab { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+.small { font-size: 12px; }
