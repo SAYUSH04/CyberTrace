@@ -1,4 +1,0 @@
-2026-12-16T19:13:49.012689+00:00 lab-server-01 sshd[1027]: Connection closed by 198.51.100.66 port 59590
-2026-12-16T19:13:49.168236+00:00 lab-server-01 sshd[1028]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.66  user=alice
-2026-12-16T19:13:51.234001+00:00 lab-server-01 sshd[1028]: Failed password for alice from 198.51.100.66 port 59600 ssh2
-2026-12-16T19:13:53.164039+00:00 lab-server-01 sshd[1028]: Connection closed by authenticating user alice 198.51.100.66 port 59600 [preauth]
