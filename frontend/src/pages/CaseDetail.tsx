@@ -169,12 +169,24 @@ export function CaseDetail({ id, back }: { id: string; back: () => void }) {
                 <p key={source} className="alert warn"><strong>{source}</strong> could not be searched: {why}</p>
               ))}
               {r.unknowns.length ? <ul>{r.unknowns.map(u => <li key={u}>{u}</li>)}</ul> : <p className="muted">Nothing listed.</p>}
+              <h2>MITRE ATT&amp;CK</h2>
+              <p className="muted small">Matched by fixed rules in code (not by the AI). A hint, not a verdict: check the events.</p>
+              <ul className="plain">
+                {(c.attack_techniques ?? []).map(t => (
+                  <li key={t.technique_id}>
+                    <a href={t.url} target="_blank" rel="noreferrer"><code>{t.technique_id}</code></a> {t.name}{' '}
+                    <span className="muted">({t.tactic})</span>: {t.why} <Ids ids={t.event_ids} highlight={highlight} />
+                  </li>
+                ))}
+                {!(c.attack_techniques ?? []).length && <li className="muted">No technique matched.</li>}
+              </ul>
               <h2>Threat intel</h2>
               <ul className="plain">
                 {c.threat_intel.map(t => (
                   <li key={t.intel_id} id={`ev-${t.intel_id}`} className={focus === t.intel_id ? 'focus' : ''}>
                     <code>{t.intel_id}</code> <code>{t.indicator}</code> <Tag tone={INTEL_TONE[t.status]}>{t.status === 'error' ? 'lookup failed' : t.status.replace('_', ' ')}</Tag>{' '}
-                    {t.status === 'found' && <>score {t.abuse_confidence_score}/100, {t.total_reports} reports, {t.usage_type}</>}
+                    {t.status === 'found' && <>score {t.abuse_confidence_score}/100, {t.total_reports} reports, {t.usage_type}{t.country ? `, ${t.country}` : ''}{t.isp ? `, ${t.isp}` : ''}</>}{' '}
+                    <span className="muted">({t.source === 'abuseipdb' ? 'AbuseIPDB live' : 'stub'})</span>
                     {t.status === 'error' && <>{t.error}: reputation unknown, not clean</>}
                   </li>
                 ))}

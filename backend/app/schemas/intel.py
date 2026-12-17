@@ -27,5 +27,8 @@ class IntelResult(BaseModel):
     total_reports: int | None = None
     country: str | None = None
     usage_type: str | None = None
+    isp: str | None = None  # Day 16: real AbuseIPDB answers carry these too
+    domain: str | None = None
+    last_reported_at: str | None = None
     error: str | None = None
     retrieved_at: datetime

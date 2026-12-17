@@ -42,11 +42,20 @@ class Settings(BaseSettings):
     # After a lab action, wait this long for the attacker's retry to reach the logs before checking.
     lab_verify_wait_seconds: float = 2.0
 
+    # Day 16: IP reputation. "stub" answers from each scenario's threat_intel.json (offline, repeatable).
+    # "abuseipdb" asks the real AbuseIPDB API for public IPs (free key: https://www.abuseipdb.com/register);
+    # documentation-range IPs (scenarios, lab) still use the stub, because they are not real addresses.
+    threat_intel_provider: str = "stub"
+    abuseipdb_api_key: str = ""
+    abuseipdb_max_age_days: int = 90
+    abuseipdb_timeout_seconds: float = 10.0
+    abuseipdb_cache_seconds: int = 3600  # the free plan allows 1000 checks a day: do not ask twice in an hour
+
     # MVP only: one reviewer account. Replaced by real users and roles later.
     reviewer_username: str = "reviewer"
     reviewer_password: str = "change-me"
 
-    @field_validator("gemini_api_key")
+    @field_validator("gemini_api_key", "abuseipdb_api_key")
     @classmethod
     def _ignore_placeholder(cls, value: str) -> str:
         # Found on Day 7: the placeholder from .env.example was sent to Google as if it were a key.

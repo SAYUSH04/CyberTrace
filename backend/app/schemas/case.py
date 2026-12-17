@@ -7,6 +7,7 @@ from pydantic import Field
 
 from .agent_result import AgentResult
 from .alert import AlertIn
+from .attack import AttackTechnique
 from .common import StrictModel
 from .decision import Decision
 from .intel import IntelResult
@@ -77,6 +78,8 @@ class Case(StrictModel):
     unavailable_sources: dict[str, str] = Field(default_factory=dict,
                                                 description="Log sources that could not be searched, and why")
     threat_intel: list[IntelResult] = Field(default_factory=list)
+    # Day 16: ATT&CK techniques matched by code rules, each with the events that matched
+    attack_techniques: list[AttackTechnique] = Field(default_factory=list)
     agent_result: AgentResult | None = None
     agent_model: str | None = None
     evidence_check: EvidenceCheck | None = None

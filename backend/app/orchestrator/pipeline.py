@@ -17,6 +17,7 @@ from datetime import UTC, datetime
 from sqlalchemy.orm import Session
 
 from ..agents.single import AgentError, AgentInput, run_agent
+from ..attack import map_techniques
 from ..db import repository as repo
 from ..evidence import check_evidence
 from ..lab import LAB_SOURCE
@@ -75,7 +76,12 @@ def analyse_case(session: Session, case: Case, llm_for_case: LLMForCase,
                    f"Looked up {len(intel)} external IPs: " +
                    (", ".join(f"{t.indicator} {t.status.value}" for t in intel) or "none"),
                    data={"results": [t.model_dump(mode="json") for t in intel]})
-    case = repo.update_case(session, case.model_copy(update={"threat_intel": intel}))
+    # Day 16: ATT&CK techniques by fixed rules (code, not the LLM), each tied to its events
+    techniques = map_techniques(case.alert, events)
+    repo.add_audit(session, case.case_id, "attack_mapping",
+                   "ATT&CK: " + (", ".join(f"{t.technique_id} {t.name}" for t in techniques) or "no technique matched"),
+                   data={"techniques": [t.model_dump(mode="json") for t in techniques]})
+    case = repo.update_case(session, case.model_copy(update={"threat_intel": intel, "attack_techniques": techniques}))
 
     data = AgentInput(alert=case.alert, events=events, threat_intel=intel,
                       unavailable_sources=case.unavailable_sources)

@@ -75,7 +75,7 @@ Run these from the `backend` folder:
 
 ```bash
 cd backend
-pytest                              # expected: 228 passed
+pytest                              # expected: 251 passed
 ruff check .                        # expected: All checks passed!
 python scripts/check_scenarios.py   # expected: OK    a_suspicious_login: 12 events, 3 post-action events
 python scripts/check_gemini.py      # expected: OK  model=... and a small JSON answer
@@ -213,6 +213,15 @@ python scripts/lab.py demo         # real SSH brute force -> real auth.log -> ca
 ```
 
 The dashboard's **Attack lab** box opens cases from the lab's real logs. See [docs/LAB.md](docs/LAB.md).
+
+## Real threat intel and MITRE ATT&CK (Day 16)
+
+- **AbuseIPDB**: put a free key in `.env` (`ABUSEIPDB_API_KEY=...`, `THREAT_INTEL_PROVIDER=abuseipdb`) and run
+  `python scripts/check_abuseipdb.py`. Public IPs are then looked up for real (cached for an hour; failures show as
+  "lookup failed", never as clean). Scenario and lab IPs are documentation addresses, so they keep using the stub.
+- **ATT&CK**: every case lists the techniques its events match (for example `T1110.001` password guessing), each with
+  the event IDs that matched. Fixed rules in `backend/app/attack/mapping.py` make the mapping, not the AI, so the
+  technique IDs cannot be invented.
 
 ## Prepare a demo (Day 7)
 
