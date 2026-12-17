@@ -63,6 +63,28 @@ def _matches(event: NormalisedEvent, q: SearchQuery) -> bool:
     )
 
 
+def search_lab_logs(query: SearchQuery) -> SearchResult:
+    """Day 14: search the Docker lab server's real /var/log/auth.log."""
+    from ..lab.authlog import lab_events  # imported here: the lab is optional
+
+    retrieved_at = datetime.now(UTC)
+    try:
+        events = lab_events()
+    except Exception as exc:  # lab down, Docker missing...
+        return SearchResult(status=SearchStatus.ERROR, source="lab:auth.log", query=query,
+                            error=f"{type(exc).__name__}: {exc}", retrieved_at=retrieved_at)
+    found = sorted((e for e in events if _matches(e, query)), key=lambda e: e.timestamp)
+    return SearchResult(status=SearchStatus.OK if found else SearchStatus.EMPTY, source="lab:auth.log",
+                        query=query, events=found, retrieved_at=retrieved_at)
+
+
+def search_logs(log_source: str, query: SearchQuery) -> SearchResult:
+    """The lab's real logs for log_source "lab", otherwise the scenario's logs.json."""
+    from ..lab import LAB_SOURCE
+
+    return search_lab_logs(query) if log_source == LAB_SOURCE else search_scenario_logs(log_source, query)
+
+
 def search_scenario_logs(scenario: str, query: SearchQuery, base: Path | None = None) -> SearchResult:
     """Search logs.json of a scenario folder (the MVP's simulated SIEM)."""
     retrieved_at = datetime.now(UTC)

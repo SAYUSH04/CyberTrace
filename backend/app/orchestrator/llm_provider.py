@@ -3,6 +3,8 @@
 from functools import lru_cache
 
 from ..config import settings
+from ..lab import LAB_SOURCE
+from ..lab.analyst import lab_report
 from ..llm import FakeLLM, LLMClient, LLMError, get_llm
 from ..schemas import Case
 
@@ -15,6 +17,8 @@ def _gemini() -> LLMClient:
 def default_llm_for_case(case: Case) -> LLMClient:
     """gemini: the real model. fake: the scenario's fake_agent_output.json, every time it is asked."""
     if settings.llm_provider == "fake":
+        if case.log_source == LAB_SOURCE:  # lab logs are new every time: build the answer from the evidence
+            return FakeLLM(lambda system, prompt: lab_report(prompt))
         path = settings.scenarios_dir / case.log_source / "fake_agent_output.json"
         if not path.exists():
             raise LLMError(f"LLM_PROVIDER=fake, but scenario {case.log_source!r} has no fake_agent_output.json; "

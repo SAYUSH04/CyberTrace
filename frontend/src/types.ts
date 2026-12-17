@@ -68,7 +68,7 @@ export interface Case {
   report_history: ReportVersion[]
   policy: { allowed: boolean; reason: string } | null
   action_result: { action_type: ActionType; target: string | null; status: 'succeeded' | 'failed'
-    simulated: boolean; detail: string; executed_at: string } | null
+    simulated: boolean; detail: string; executed_at: string; commands?: string[] } | null
   post_action_check: { outcome: 'effective' | 'not_effective' | 'inconclusive' | 'not_applicable'
     explanation: string; evidence_event_ids: string[]; evidence_events: NormalisedEvent[]; checked_at: string } | null
   error: string | null; created_at: string; updated_at: string
@@ -94,3 +94,10 @@ export interface DecisionIn {
   decision: DecisionType; reviewer: string; reason: string
   action_type: ActionType; target: string | null; report_version: number
 }
+
+// Day 14: the Docker attack lab
+export interface LabStatus {
+  running: boolean; error?: string; log_events?: number
+  blocked_ips?: string[]; locked_accounts?: string[]; isolated?: boolean
+}
+export interface LabDetectResult { log_events: number; alerts_found: number; new_case_ids: string[]; already_open: string[] }

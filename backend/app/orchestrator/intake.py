@@ -6,14 +6,14 @@ from sqlalchemy.orm import Session
 from ..db import repository as repo
 from ..ingestion.normalise import normalise_alert
 from ..schemas import AlertIn, Case
-from ..tools.log_search import SearchQuery, SearchStatus, search_scenario_logs
+from ..tools.log_search import SearchQuery, SearchStatus, search_logs
 
 
 def intake_alert(session: Session, alert: AlertIn, log_source: str) -> Case:
     alert = normalise_alert(alert)  # raises NormalisationError on bad input
     case = repo.create_case(session, alert, log_source)
 
-    result = search_scenario_logs(log_source, SearchQuery.for_alert(alert))
+    result = search_logs(log_source, SearchQuery.for_alert(alert))
     audit_data = {
         "status": result.status.value,
         "source": result.source,

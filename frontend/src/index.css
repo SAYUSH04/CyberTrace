@@ -59,3 +59,6 @@ ul.plain li { padding: 4px 0; }
 ol.timeline { padding-left: 18px; margin: 0; }
 ol.timeline li { padding: 3px 0; }
 .after-events { margin: 6px 0 0 16px; font-size: 13px; color: var(--muted); }
+/* Day 14: lab */
+pre.commands { background: #0f172a; color: #e2e8f0; padding: 8px 12px; border-radius: 8px; font-size: 12px; overflow-x: auto; }
+.lab { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }

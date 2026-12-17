@@ -1,0 +1,15 @@
+# The server being attacked: OpenSSH + rsyslog (writes /var/log/auth.log) + iptables.
+FROM ubuntu:24.04
+RUN apt-get update \
+ && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+      openssh-server rsyslog iptables procps passwd \
+ && rm -rf /var/lib/apt/lists/*
+# Lab accounts. alice has a weak password on purpose (it is in the attacker's word list).
+# These exist only inside this container. Never reuse them anywhere.
+RUN useradd -m -s /bin/bash alice && echo 'alice:sunshine1' | chpasswd \
+ && useradd -m -s /bin/bash bob && echo 'bob:Lab-Only-7f3k9Q' | chpasswd
+COPY rsyslog.conf /etc/rsyslog.conf
+COPY sshd_lab.conf /etc/ssh/sshd_config.d/lab.conf
+COPY start.sh /start.sh
+RUN chmod +x /start.sh
+CMD ["/start.sh"]

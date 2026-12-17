@@ -21,7 +21,7 @@ export default function App() {
     <>
       <header>
         <a href="#/" className="brand">CyberTrace</a>
-        <span className="muted">AI investigation with human approval &middot; MVP (single agent, simulated actions)</span>
+        <span className="muted">AI investigation with human approval &middot; single agent · simulated scenarios and a real Docker lab</span>
       </header>
       <main>
         {caseId
