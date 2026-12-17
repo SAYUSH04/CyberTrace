@@ -4,14 +4,18 @@ Routes and the pipeline call these functions instead of touching tables,
 so the status rules are enforced in one place.
 """
 
+import logging
 import secrets
 from datetime import UTC, datetime
 
+from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..schemas import AlertIn, Case, CaseStatus, NormalisedEvent, can_transition
 from .models import AuditRow, CaseEventRow, CaseRow
+
+log = logging.getLogger(__name__)
 
 
 class CaseNotFound(Exception):
@@ -52,18 +56,38 @@ def create_case(session: Session, alert: AlertIn, log_source: str) -> Case:
     return case
 
 
+def _upgrade(data: dict) -> dict:
+    """Fill in fields added after a case was saved, so an older cybertrace.db still loads."""
+    decision = data.get("decision")
+    if isinstance(decision, dict) and "report_version" not in decision:
+        # Before Day 11 a decision did not name its report; there was only one, version 1.
+        data = {**data, "decision": {**decision, "report_version": max(1, data.get("report_version") or 1)}}
+    return data
+
+
+def _load(data: dict) -> Case:
+    return Case.model_validate(_upgrade(data))
+
+
 def get_case(session: Session, case_id: str) -> Case:
     row = session.get(CaseRow, case_id)
     if row is None:
         raise CaseNotFound(case_id)
-    return Case.model_validate(row.data)
+    return _load(row.data)
 
 
 def list_cases(session: Session, status: CaseStatus | None = None) -> list[Case]:
     query = select(CaseRow).order_by(CaseRow.created_at.desc())
     if status is not None:
         query = query.where(CaseRow.status == status.value)
-    return [Case.model_validate(row.data) for row in session.scalars(query)]
+    cases = []
+    for row in session.scalars(query):
+        try:
+            cases.append(_load(row.data))
+        except ValidationError as exc:  # one unreadable old row must not break the list, the monitor or the lab
+            log.warning("skipping case %s: saved by an older version and cannot be read (%s errors)",
+                        row.case_id, exc.error_count())
+    return cases
 
 
 def update_case(session: Session, case: Case, new_status: CaseStatus | None = None,
