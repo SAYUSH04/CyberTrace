@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { type LiveEvent, throttle, useLiveEvents } from '../live'
 import { api } from '../api'
 import { ApprovalPanel } from '../components/ApprovalPanel'
+import { canUndo, RollbackPanel } from '../components/RollbackPanel'
 import { SeverityBadge, StatusBadge, Tag } from '../components/Badge'
 import { ACTION_LABELS, formatTime } from '../format'
 import type { AuditEntry, Case, NormalisedEvent } from '../types'
@@ -33,6 +35,10 @@ export function CaseDetail({ id, back }: { id: string; back: () => void }) {
   }
 
   useEffect(() => { load() }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Day 18: the page follows the case live (analysis finished, new activity, action result).
+  const reload = useMemo(() => throttle(() => { load() }, 300), [id]) // eslint-disable-line react-hooks/exhaustive-deps
+  useLiveEvents(useCallback((e: LiveEvent) => { if (e.case_id === id) reload() }, [id, reload]))
 
   function highlight(eventId: string) {
     setFocus(eventId)
@@ -102,7 +108,17 @@ export function CaseDetail({ id, back }: { id: string; back: () => void }) {
                   </ul>
                 )}</li>
             )}
+            {c.rollback && (
+              <li><Tag tone={c.rollback.result.status === 'succeeded' ? 'warn' : 'bad'}>{c.rollback.result.status === 'succeeded' ? 'undone' : 'undo failed'}</Tag>{' '}
+                by <strong>{c.rollback.reviewer}</strong> at {formatTime(c.rollback.rolled_back_at)}: {c.rollback.result.detail}. Reason: {c.rollback.reason}
+                {c.rollback.result.commands && c.rollback.result.commands.length > 0 && (
+                  <details><summary>Commands run on the lab server</summary>
+                    <pre className="commands">{c.rollback.result.commands.join('\n')}</pre>
+                  </details>
+                )}</li>
+            )}
           </ul>
+          {canUndo(c) && <RollbackPanel c={c} onDone={updated => load(updated)} />}
         </section>
       )}
 

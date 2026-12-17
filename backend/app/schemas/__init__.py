@@ -15,10 +15,18 @@ from .common import Entities, Severity
 from .decision import Decision, DecisionIn, DecisionType
 from .event import NormalisedEvent, Outcome
 from .intel import IntelResult, IntelStatus
-from .response import ActionResult, ActionStatus, CheckOutcome, PolicyDecision, PostActionCheck
+from .response import (
+    REVERSIBLE_ACTIONS,
+    ActionResult,
+    ActionStatus,
+    CheckOutcome,
+    PolicyDecision,
+    PostActionCheck,
+    Rollback,
+)
 
 __all__ = [
-    "ActionResult", "ActionStatus", "CheckOutcome", "IntelResult", "IntelStatus", "PolicyDecision", "PostActionCheck",
+    "REVERSIBLE_ACTIONS", "Rollback", "ActionResult", "ActionStatus", "CheckOutcome", "IntelResult", "IntelStatus", "PolicyDecision", "PostActionCheck",
     "ALLOWED_TRANSITIONS",
     "ActionType",
     "AgentResult",

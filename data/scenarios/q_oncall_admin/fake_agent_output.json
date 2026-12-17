@@ -1,0 +1,117 @@
+{
+  "alert_category": "Admin login at night (unusual time)",
+  "severity": "info",
+  "confidence": "low",
+  "confidence_reason": "The login used maria's registered phone for MFA, but 198.51.100.40 has no reputation record and the time is unusual; a password reset is a cautious option if the reviewer cannot confirm the work.",
+  "summary": "maria connected to the VPN from 198.51.100.40 at 02:14, approved MFA on her registered phone and logged in to prod-db-01 as admin at 02:16. Earlier that night incident INC-7734 paged on-call about the disk on prod-db-01, and the roster shows maria on call. The login looks like on-call work; the reviewer should confirm with her before any reset.",
+  "affected_entities": {
+    "users": [
+      "maria"
+    ],
+    "hosts": [
+      "vpn-gw",
+      "prod-db-01"
+    ],
+    "ips": [
+      "198.51.100.40"
+    ],
+    "domains": [],
+    "processes": []
+  },
+  "timeline": [
+    {
+      "timestamp": "2026-12-10T02:10:31Z",
+      "event_id": "E1505",
+      "description": "INC-7734 pages on-call"
+    },
+    {
+      "timestamp": "2026-12-10T02:14:08Z",
+      "event_id": "E1501",
+      "description": "VPN login from 198.51.100.40"
+    },
+    {
+      "timestamp": "2026-12-10T02:14:20Z",
+      "event_id": "E1502",
+      "description": "MFA approved on registered phone"
+    },
+    {
+      "timestamp": "2026-12-10T02:16:02Z",
+      "event_id": "E1503",
+      "description": "Admin login to prod-db-01"
+    }
+  ],
+  "claims": [
+    {
+      "claim_id": "C1",
+      "statement": "maria connected to the VPN from 198.51.100.40 and approved MFA on her registered phone.",
+      "claim_type": "observation",
+      "evidence_event_ids": [
+        "E1501",
+        "E1502"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C2",
+      "statement": "maria logged in to prod-db-01 with an admin account at 02:16.",
+      "claim_type": "observation",
+      "evidence_event_ids": [
+        "E1503"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C3",
+      "statement": "INC-7734 paged on-call about prod-db-01 at 02:10, and the roster shows maria on call that night.",
+      "claim_type": "observation",
+      "evidence_event_ids": [
+        "E1505",
+        "E1504"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C4",
+      "statement": "The reputation service has no record of 198.51.100.40, which does not show it is safe.",
+      "claim_type": "observation",
+      "evidence_event_ids": [
+        "T1"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C5",
+      "statement": "The login is probably maria answering the page.",
+      "claim_type": "inference",
+      "evidence_event_ids": [
+        "E1502",
+        "E1504",
+        "E1505"
+      ],
+      "contradicting_event_ids": [
+        "E1501"
+      ]
+    },
+    {
+      "claim_id": "C6",
+      "statement": "Confirm with maria; reset her password only if she did not log in.",
+      "claim_type": "recommendation",
+      "evidence_event_ids": [
+        "E1503"
+      ],
+      "contradicting_event_ids": []
+    }
+  ],
+  "unknowns": [
+    "Whether 198.51.100.40 is maria's home address (no record of her usual IPs was searched)",
+    "What maria changed on prod-db-01"
+  ],
+  "proposed_action": {
+    "action_type": "reset_password",
+    "target": "maria",
+    "reason": "Cautious option if the night login cannot be confirmed.",
+    "expected_benefit": "A stolen password would stop working.",
+    "possible_impact": "maria is logged out during an incident she may be fixing.",
+    "reversible": false
+  }
+}

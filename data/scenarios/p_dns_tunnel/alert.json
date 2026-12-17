@@ -1,0 +1,16 @@
+{
+  "alert_id": "SIEM-P-0001",
+  "source": "simulated_siem",
+  "rule_name": "Possible DNS tunnelling to an external server",
+  "description": "db-03 sends thousands of long TXT queries straight to 203.0.113.99 every minute.",
+  "timestamp": "2026-12-09T03:10:05Z",
+  "severity": "critical",
+  "host": "db-03",
+  "raw": {
+    "rule_id": "DNS-TUNNEL-01",
+    "matched_events": [
+      "E1401",
+      "E1402"
+    ]
+  }
+}

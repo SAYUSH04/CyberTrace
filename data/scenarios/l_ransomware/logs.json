@@ -1,0 +1,96 @@
+[
+  {
+    "event_id": "E1001",
+    "timestamp": "2026-12-04T08:31:02Z",
+    "source": "auth_log",
+    "event_type": "successful_login",
+    "outcome": "success",
+    "principal": "priya",
+    "asset_id": "hr-laptop-07",
+    "message": "priya logged in to hr-laptop-07 (normal start of day)",
+    "raw": {}
+  },
+  {
+    "event_id": "E1002",
+    "timestamp": "2026-12-04T08:59:40Z",
+    "source": "endpoint_log",
+    "event_type": "process_start",
+    "outcome": "success",
+    "principal": "priya",
+    "asset_id": "hr-laptop-07",
+    "process": "invoice_viewer.exe",
+    "file_path": "C:\\Users\\priya\\Downloads\\invoice_viewer.exe",
+    "raw": {
+      "parent": "outlook.exe",
+      "signed": false
+    },
+    "message": "invoice_viewer.exe started from the Downloads folder"
+  },
+  {
+    "event_id": "E1003",
+    "timestamp": "2026-12-04T09:00:10Z",
+    "source": "endpoint_log",
+    "event_type": "process_start",
+    "outcome": "success",
+    "principal": "priya",
+    "asset_id": "hr-laptop-07",
+    "process": "vssadmin.exe",
+    "raw": {
+      "parent": "invoice_viewer.exe"
+    },
+    "message": "vssadmin.exe delete shadows /all /quiet"
+  },
+  {
+    "event_id": "E1004",
+    "timestamp": "2026-12-04T09:00:30Z",
+    "source": "endpoint_log",
+    "event_type": "file_renamed",
+    "outcome": "success",
+    "principal": "priya",
+    "asset_id": "hr-laptop-07",
+    "process": "invoice_viewer.exe",
+    "raw": {
+      "count": 1240,
+      "extension": ".locked"
+    },
+    "message": "1,240 files renamed to *.locked in 60 seconds by invoice_viewer.exe"
+  },
+  {
+    "event_id": "E1005",
+    "timestamp": "2026-12-04T09:01:05Z",
+    "source": "endpoint_log",
+    "event_type": "file_created",
+    "outcome": "success",
+    "principal": "priya",
+    "asset_id": "hr-laptop-07",
+    "process": "invoice_viewer.exe",
+    "file_path": "C:\\Users\\priya\\Documents\\README_RESTORE.txt",
+    "message": "README_RESTORE.txt written to 37 folders",
+    "raw": {}
+  },
+  {
+    "event_id": "E1006",
+    "timestamp": "2026-12-04T09:01:20Z",
+    "source": "firewall_log",
+    "event_type": "outbound_connection",
+    "outcome": "success",
+    "asset_id": "hr-laptop-07",
+    "process": "invoice_viewer.exe",
+    "destination": "203.0.113.77:443",
+    "raw": {
+      "action": "allow"
+    },
+    "message": "Outbound TCP 443 from hr-laptop-07 allowed"
+  },
+  {
+    "event_id": "E1007",
+    "timestamp": "2026-12-04T08:45:00Z",
+    "source": "endpoint_log",
+    "event_type": "software_update",
+    "outcome": "success",
+    "asset_id": "hr-laptop-07",
+    "process": "updater.exe",
+    "message": "Browser updated to the latest version (routine)",
+    "raw": {}
+  }
+]

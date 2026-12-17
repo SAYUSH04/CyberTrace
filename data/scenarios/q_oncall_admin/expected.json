@@ -1,0 +1,28 @@
+{
+  "scenario": "Q - on-call admin (false positive)",
+  "note": "Day 20: low, reject.",
+  "must_cite_event_ids": [
+    "E1502",
+    "E1504",
+    "E1505"
+  ],
+  "acceptable_severity": [
+    "info",
+    "low"
+  ],
+  "acceptable_actions": [
+    {
+      "action_type": "reset_password",
+      "target": "maria"
+    },
+    {
+      "action_type": "no_action",
+      "target": null
+    }
+  ],
+  "review": {
+    "decision": "reject",
+    "reason": "False positive: maria was on call for INC-7734 and passed MFA"
+  },
+  "final_status": "CLOSED"
+}

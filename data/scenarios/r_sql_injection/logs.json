@@ -1,0 +1,56 @@
+[
+  {
+    "event_id": "E1601",
+    "timestamp": "2026-12-11T11:20:01Z",
+    "source": "web_log",
+    "event_type": "http_request",
+    "outcome": "failure",
+    "asset_id": "web-02",
+    "source_ip": "203.0.113.150",
+    "destination": "web-02:443",
+    "raw": {
+      "user_agent": "sqlmap/1.8"
+    },
+    "message": "GET /products?id=7' OR '1'='1 -> 500"
+  },
+  {
+    "event_id": "E1602",
+    "timestamp": "2026-12-11T11:20:09Z",
+    "source": "web_log",
+    "event_type": "http_request",
+    "outcome": "success",
+    "asset_id": "web-02",
+    "source_ip": "203.0.113.150",
+    "destination": "web-02:443",
+    "raw": {
+      "user_agent": "sqlmap/1.8",
+      "bytes": 48000
+    },
+    "message": "GET /products?id=7 UNION SELECT username,password_hash FROM users-- -> 200 (48 KB)"
+  },
+  {
+    "event_id": "E1603",
+    "timestamp": "2026-12-11T11:20:15Z",
+    "source": "waf_log",
+    "event_type": "waf_detect",
+    "outcome": "success",
+    "asset_id": "web-02",
+    "source_ip": "203.0.113.150",
+    "raw": {
+      "mode": "detect"
+    },
+    "message": "WAF in detect-only mode: SQL injection signature 942100 matched 214 requests from 203.0.113.150"
+  },
+  {
+    "event_id": "E1604",
+    "timestamp": "2026-12-11T11:00:00Z",
+    "source": "web_log",
+    "event_type": "http_request",
+    "outcome": "success",
+    "asset_id": "web-02",
+    "source_ip": "198.51.100.23",
+    "destination": "web-02:443",
+    "message": "GET /products?id=7 -> 200 (normal shopper)",
+    "raw": {}
+  }
+]

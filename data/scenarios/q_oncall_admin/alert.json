@@ -1,0 +1,18 @@
+{
+  "alert_id": "SIEM-Q-0001",
+  "source": "simulated_siem",
+  "rule_name": "Admin login outside working hours",
+  "description": "maria logged in to prod-db-01 with an admin account at 02:16.",
+  "timestamp": "2026-12-10T02:16:10Z",
+  "severity": "low",
+  "user": "maria",
+  "host": "prod-db-01",
+  "source_ip": "198.51.100.40",
+  "raw": {
+    "rule_id": "UEBA-AFTERHOURS-01",
+    "matched_events": [
+      "E1501",
+      "E1503"
+    ]
+  }
+}

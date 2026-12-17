@@ -63,3 +63,17 @@ ol.timeline li { padding: 3px 0; }
 pre.commands { background: #0f172a; color: #e2e8f0; padding: 8px 12px; border-radius: 8px; font-size: 12px; overflow-x: auto; }
 .lab { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
 .small { font-size: 12px; }
+/* Day 18: live updates */
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #98a2b3; }
+.dot.on { background: var(--good); box-shadow: 0 0 0 3px var(--good-bg, #d1fadf); }
+.live { margin-left: auto; font-size: 13px; display: flex; align-items: center; gap: 6px; }
+.toast { position: fixed; right: 20px; bottom: 20px; z-index: 10; display: flex; flex-direction: column; gap: 8px; }
+.toast a { display: block; padding: 10px 14px; border-radius: 10px; background: #101828; color: #fff; text-decoration: none; box-shadow: 0 4px 14px rgba(0,0,0,.2); }
+tr.flash td { animation: flash 2s ease-out; }
+@keyframes flash { from { background: #fef0c7; } to { background: transparent; } }
+.undo { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+/* Day 19: metrics */
+.metrics { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+.metrics .tile .value { font-size: 22px; font-weight: 700; margin: 2px 0; }
+@media (max-width: 900px) { .metrics { grid-template-columns: repeat(2, 1fr); } }
+.filters { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 14px 0 8px; } .filters input { flex: 1; min-width: 220px; }

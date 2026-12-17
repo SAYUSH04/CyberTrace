@@ -1,0 +1,107 @@
+{
+  "alert_category": "Possible data theft by a leaving employee",
+  "severity": "high",
+  "confidence": "medium",
+  "confidence_reason": "The bulk read, the upload size and the DLP match are in the logs, but nothing shows whether rahul had a business reason or permission; that needs HR and his manager.",
+  "summary": "rahul, who resigned that morning, read 2,300 files from the finance share in 20 minutes and then uploaded 4.1 GB from laptop-11 to a personal cloud service. DLP found client account numbers in 312 of the files. Whether this is theft is a people and legal question, so the case should go to an analyst with HR, not be handled by a technical block.",
+  "affected_entities": {
+    "users": [
+      "rahul"
+    ],
+    "hosts": [
+      "laptop-11"
+    ],
+    "ips": [],
+    "domains": [
+      "drive.example.com"
+    ],
+    "processes": []
+  },
+  "timeline": [
+    {
+      "timestamp": "2026-12-08T09:30:00Z",
+      "event_id": "E1301",
+      "description": "rahul resigns"
+    },
+    {
+      "timestamp": "2026-12-08T18:40:12Z",
+      "event_id": "E1302",
+      "description": "2,300 finance files read"
+    },
+    {
+      "timestamp": "2026-12-08T19:02:45Z",
+      "event_id": "E1303",
+      "description": "4.1 GB uploaded to drive.example.com"
+    },
+    {
+      "timestamp": "2026-12-08T19:03:30Z",
+      "event_id": "E1304",
+      "description": "DLP matches client account numbers"
+    }
+  ],
+  "claims": [
+    {
+      "claim_id": "C1",
+      "statement": "rahul submitted his resignation on the morning of 8 December; his last day is 19 December.",
+      "claim_type": "observation",
+      "evidence_event_ids": [
+        "E1301"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C2",
+      "statement": "rahul read 2,300 files from the finance share in 20 minutes and then uploaded 4.1 GB from laptop-11 to drive.example.com.",
+      "claim_type": "observation",
+      "evidence_event_ids": [
+        "E1302",
+        "E1303"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C3",
+      "statement": "DLP matched client account numbers in 312 of the uploaded files.",
+      "claim_type": "observation",
+      "evidence_event_ids": [
+        "E1304"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C4",
+      "statement": "Client data may be leaving the company with a departing employee.",
+      "claim_type": "inference",
+      "evidence_event_ids": [
+        "E1301",
+        "E1302",
+        "E1303",
+        "E1304"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C5",
+      "statement": "Escalate to an analyst with HR and legal; preserve the proxy and file server logs.",
+      "claim_type": "recommendation",
+      "evidence_event_ids": [
+        "E1303",
+        "E1304"
+      ],
+      "contradicting_event_ids": []
+    }
+  ],
+  "unknowns": [
+    "Whether rahul had permission to copy these files",
+    "Whether the upload finished and who can open it",
+    "Whether other devices were used"
+  ],
+  "proposed_action": {
+    "action_type": "escalate_to_analyst",
+    "target": null,
+    "reason": "Insider cases need HR and legal decisions, not an automatic block.",
+    "expected_benefit": "The right people decide with the evidence preserved.",
+    "possible_impact": "Slower than blocking; data may keep moving until they act.",
+    "reversible": true
+  }
+}

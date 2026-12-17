@@ -1,0 +1,105 @@
+{
+  "alert_category": "Command and control over DNS (tunnelling)",
+  "severity": "critical",
+  "confidence": "medium",
+  "confidence_reason": "The query pattern and the direct connections to 203.0.113.99 are clear and the reputation service lists the address for command and control, but no record ties the queries to a process; updater.exe is only close in time.",
+  "summary": "Database server db-03 sent 3,412 long TXT queries to 203.0.113.99 in 10 minutes, directly rather than through the company DNS server, on a 60-second rhythm. The reputation service lists 203.0.113.99 for command and control. updater.exe started from C:\\ProgramData on db-03 twelve minutes earlier, but no record links it to the queries.",
+  "affected_entities": {
+    "users": [
+      "SYSTEM"
+    ],
+    "hosts": [
+      "db-03"
+    ],
+    "ips": [
+      "203.0.113.99"
+    ],
+    "domains": [
+      "t.cdn-sync.example"
+    ],
+    "processes": [
+      "updater.exe"
+    ]
+  },
+  "timeline": [
+    {
+      "timestamp": "2026-12-09T02:58:12Z",
+      "event_id": "E1403",
+      "description": "updater.exe starts from ProgramData"
+    },
+    {
+      "timestamp": "2026-12-09T03:10:00Z",
+      "event_id": "E1401",
+      "description": "3,412 TXT queries"
+    },
+    {
+      "timestamp": "2026-12-09T03:10:00Z",
+      "event_id": "E1402",
+      "description": "Direct UDP 53 to 203.0.113.99 every 60 s"
+    }
+  ],
+  "claims": [
+    {
+      "claim_id": "C1",
+      "statement": "db-03 sent 3,412 TXT queries with long random names to 203.0.113.99 in 10 minutes, directly and every 60 seconds.",
+      "claim_type": "observation",
+      "evidence_event_ids": [
+        "E1401",
+        "E1402"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C2",
+      "statement": "The reputation service scores 203.0.113.99 at 88 and lists it for command and control.",
+      "claim_type": "observation",
+      "evidence_event_ids": [
+        "T1"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C3",
+      "statement": "updater.exe started from C:\\ProgramData on db-03 at 02:58.",
+      "claim_type": "observation",
+      "evidence_event_ids": [
+        "E1403"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C4",
+      "statement": "db-03 is probably talking to a command and control server through DNS.",
+      "claim_type": "inference",
+      "evidence_event_ids": [
+        "E1401",
+        "E1402",
+        "T1"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C5",
+      "statement": "Block 203.0.113.99 and find which process makes the queries.",
+      "claim_type": "recommendation",
+      "evidence_event_ids": [
+        "E1402",
+        "T1"
+      ],
+      "contradicting_event_ids": []
+    }
+  ],
+  "unknowns": [
+    "Which process sends the queries (no process field in the DNS or firewall records)",
+    "Whether data left db-03 in the queries",
+    "Whether updater.exe is legitimate"
+  ],
+  "proposed_action": {
+    "action_type": "block_ip",
+    "target": "203.0.113.99",
+    "reason": "A database server is talking to a listed command and control address.",
+    "expected_benefit": "Cuts the channel while the process is found.",
+    "possible_impact": "None expected: the company DNS server is not 203.0.113.99.",
+    "reversible": true
+  }
+}

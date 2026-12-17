@@ -17,6 +17,7 @@ from datetime import datetime, timedelta
 
 from ..config import settings
 from ..evidence import check_evidence
+from ..evidence.check import IP_RE
 from ..scenarios import list_scenarios, load_scenario
 from ..schemas import AgentResult, EvidenceCheck, IntelStatus
 from ..tools.log_search import SearchQuery, search_scenario_logs
@@ -37,7 +38,8 @@ class ScenarioData:
     def known_ips(self) -> set[str]:
         ips = {e.source_ip for e in self.events if e.source_ip}
         ips |= {e.destination.rsplit(":", 1)[0] for e in self.events if e.destination}
-        return ips | {t.indicator for t in self.intel}
+        ips |= {t.indicator for t in self.intel}
+        return {ip for ip in ips if IP_RE.fullmatch(ip)}  # a destination can be a domain (scenario O)
 
 
 def load_data(name: str) -> ScenarioData:

@@ -9,7 +9,7 @@ from ..config import settings
 from ..db import repository as repo
 from ..ingestion.normalise import NormalisationError
 from ..orchestrator.intake import intake_alert
-from ..orchestrator.pipeline import DecisionRefused, analyse_case, decide_case
+from ..orchestrator.pipeline import DecisionRefused, analyse_case, decide_case, rollback_case
 from ..scenarios import list_scenarios, load_scenario
 from ..schemas import AlertIn, Case, CaseStatus, DecisionIn, NormalisedEvent
 from .deps import get_session
@@ -29,6 +29,8 @@ class CaseSummary(BaseModel):
     source_ip: str | None
     related_events: int
     created_at: str
+    response: str | None = None  # Day 20: the proposed action, e.g. "block_ip 203.0.113.10"
+    outcome: str | None = None  # Day 20: e.g. "approved, effective", "rejected", "undone"
 
     @classmethod
     def of(cls, case: Case) -> "CaseSummary":
@@ -38,7 +40,30 @@ class CaseSummary(BaseModel):
             severity=severity.value, user=case.alert.user, host=case.alert.host,
             source_ip=case.alert.source_ip, related_events=len(case.related_event_ids),
             created_at=case.created_at.isoformat(),
+            response=_response(case), outcome=_outcome(case),
         )
+
+
+def _response(case: Case) -> str | None:
+    if not case.agent_result:
+        return None
+    a = case.agent_result.proposed_action
+    return f"{a.action_type.value} {a.target}" if a.target else a.action_type.value
+
+
+def _outcome(case: Case) -> str | None:
+    if case.rollback and case.rollback.result.status.value == "succeeded":
+        return "action undone"
+    if case.decision is None:
+        return None
+    words = {"approve": "approved", "reject": "rejected", "escalate": "escalated",
+             "request_more_evidence": "more evidence asked"}
+    text = words[case.decision.decision.value]
+    if case.action_result and case.action_result.status.value == "failed":
+        return text + ", action failed"
+    if case.post_action_check and case.post_action_check.outcome.value != "not_applicable":
+        return f"{text}, {case.post_action_check.outcome.value.replace('_', ' ')}"
+    return text
 
 
 def _known_scenario(name: str) -> str:
@@ -54,11 +79,15 @@ def _case_or_404(session: Session, case_id: str) -> Case:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"No case {case_id!r}") from None
 
 
-def _intake_and_analyse(request: Request, session: Session, alert: AlertIn, scenario: str, analyse: bool) -> Case:
+def _intake_and_analyse(request: Request, session: Session, alert: AlertIn, scenario: str, analyse: bool,
+                        wait: bool = True) -> Case:
     try:
         case = intake_alert(session, alert, _known_scenario(scenario))
     except NormalisationError as exc:
         raise HTTPException(422, str(exc)) from None
+    if analyse and not wait:  # Day 18: answer at once; the case updates live as the agent works
+        request.app.state.worker.submit(case.case_id)
+        return case
     return analyse_case(session, case, request.app.state.llm_for_case) if analyse else case
 
 
@@ -68,10 +97,11 @@ def submit_alert(
     request: Request,
     scenario: str = Query(default=settings.default_scenario, description="Scenario whose logs to search (MVP)"),
     analyse: bool = Query(default=True, description="Run the agent right away (false = stop at RECEIVED)"),
+    wait: bool = Query(default=True, description="false = return at once and analyse in the background (for SIEM webhooks)"),
     session: Session = Depends(get_session),
 ) -> Case:
     """Submit an alert: create a case, fetch related logs, and (by default) run the agent up to NEEDS_REVIEW."""
-    return _intake_and_analyse(request, session, alert, scenario, analyse)
+    return _intake_and_analyse(request, session, alert, scenario, analyse, wait)
 
 
 @router.get("/cases", response_model=list[CaseSummary])
@@ -106,11 +136,11 @@ def get_scenarios() -> list[str]:
 
 @router.post("/scenarios/{name}/submit", response_model=Case, status_code=status.HTTP_201_CREATED,
              tags=["scenarios"])
-def submit_scenario(name: str, request: Request, analyse: bool = True,
+def submit_scenario(name: str, request: Request, analyse: bool = True, wait: bool = True,
                     session: Session = Depends(get_session)) -> Case:
     """Demo shortcut: submit the scenario's own alert.json."""
     alert = load_scenario(_known_scenario(name)).alert
-    return _intake_and_analyse(request, session, alert, name, analyse)
+    return _intake_and_analyse(request, session, alert, name, analyse, wait)
 
 
 @router.post("/cases/{case_id}/analyse", response_model=Case)
@@ -137,5 +167,24 @@ def decide(case_id: str, decision: DecisionIn, request: Request, reviewer: str =
     case = _case_or_404(session, case_id)
     try:
         return decide_case(session, case, decision, reviewer, request.app.state.llm_for_case)
+    except DecisionRefused as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from None
+
+
+class RollbackIn(BaseModel):
+    reviewer: str
+    reason: str
+
+
+@router.post("/cases/{case_id}/rollback", response_model=Case)
+def rollback(case_id: str, body: RollbackIn, reviewer: str = Depends(require_reviewer),
+             session: Session = Depends(get_session)) -> Case:
+    """Day 19: undo the approved action (block, lock, isolation, quarantine). Needs the reviewer login."""
+    if body.reviewer != reviewer:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "reviewer in the body must be the logged-in reviewer")
+    if not body.reason.strip():
+        raise HTTPException(422, "say why the action is being undone")
+    try:
+        return rollback_case(session, _case_or_404(session, case_id), reviewer, body.reason.strip())
     except DecisionRefused as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from None

@@ -63,6 +63,11 @@ export interface Decision {
   action_type: ActionType; target: string | null; case_id: string; decided_at: string
 }
 
+export interface ActionResult {
+  action_type: ActionType; target: string | null; status: 'succeeded' | 'failed'
+  simulated: boolean; detail: string; executed_at: string; commands?: string[]
+}
+
 export interface Case {
   case_id: string; status: CaseStatus; alert: Alert; log_source: string
   related_event_ids: string[]; unavailable_sources: Record<string, string>; threat_intel: IntelResult[]
@@ -73,8 +78,8 @@ export interface Case {
   policy_precheck: { allowed: boolean; reason: string } | null
   report_history: ReportVersion[]
   policy: { allowed: boolean; reason: string } | null
-  action_result: { action_type: ActionType; target: string | null; status: 'succeeded' | 'failed'
-    simulated: boolean; detail: string; executed_at: string; commands?: string[] } | null
+  action_result: ActionResult | null
+  rollback?: { reviewer: string; reason: string; result: ActionResult; rolled_back_at: string } | null
   post_action_check: { outcome: 'effective' | 'not_effective' | 'inconclusive' | 'not_applicable'
     explanation: string; evidence_event_ids: string[]; evidence_events: NormalisedEvent[]; checked_at: string } | null
   error: string | null; created_at: string; updated_at: string
@@ -90,6 +95,7 @@ export interface CaseSummary {
   case_id: string; status: CaseStatus; rule_name: string; severity: Severity
   user: string | null; host: string | null; source_ip: string | null
   related_events: number; created_at: string
+  response?: string | null; outcome?: string | null
 }
 
 export interface AuditEntry {
@@ -109,3 +115,29 @@ export interface LabStatus {
 export interface WazuhStatus { running: boolean; error?: string; alerts?: number; high_level_alerts?: number; min_level?: number }
 export interface WazuhSyncResult { wazuh_alerts: number; case_alerts: number; new_case_ids: string[]; already_open: string[] }
 export interface LabDetectResult { log_events: number; alerts_found: number; new_case_ids: string[]; already_open: string[] }
+
+// Day 18: the live monitor (GET /api/monitor)
+export interface MonitorSource { available: boolean; events?: number; alerts?: number; new_cases?: number; read_ms?: number; error?: string }
+export interface MonitorStatus {
+  running: boolean
+  interval_seconds: number
+  rounds: number
+  cases_opened: number
+  last_round_at: string | null
+  analysis_queue: number
+  dashboards_connected: number
+  sources: Record<string, MonitorSource>
+}
+
+// Day 19: GET /api/metrics
+export interface TimeSummary { n: number; median: number | null; mean: number | null; max: number | null }
+export interface Metrics {
+  cases: number
+  by_status: Record<string, number>
+  waiting_for_review: number
+  times_seconds: Record<'detect' | 'analyse' | 'decide' | 'contain', TimeSummary>
+  decisions: Record<string, number>
+  actions_undone: number
+  post_action_checks: Record<string, number>
+  reanalysed_cases: number
+}

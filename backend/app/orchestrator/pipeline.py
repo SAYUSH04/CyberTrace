@@ -23,9 +23,9 @@ from ..db import repository as repo
 from ..evidence import check_evidence
 from ..integrations.wazuh import WAZUH_SOURCE
 from ..lab import LAB_SOURCE
-from ..lab.actions import execute_lab, verify_lab
+from ..lab.actions import execute_lab, undo_lab, verify_lab
 from ..llm import LLMClient, LLMError
-from ..response.actions import execute_simulated
+from ..response.actions import execute_simulated, undo_simulated
 from ..response.policy import check_policy
 from ..response.verify import verify_action
 from ..scenarios import load_scenario
@@ -218,3 +218,27 @@ def _respond(session: Session, case: Case) -> Case:
         # Found in scenario E: an approved escalation used to end CLOSED, hiding that an analyst still owns it.
         return repo.update_case(session, case, CaseStatus.ESCALATED, message="Escalated to an analyst as approved")
     return repo.update_case(session, case, CaseStatus.CLOSED, message=f"Closed: post-action check {check.outcome.value}")
+
+
+def rollback_case(session: Session, case: Case, reviewer: str, reason: str) -> Case:
+    """Day 19: undo the case's action (e.g. the reviewer found it was a false positive).
+
+    Only a successful, reversible action can be undone, and only once. The case stays CLOSED or
+    ESCALATED; the undo, its commands and the reviewer's reason go on the case and in the audit log.
+    """
+    from ..schemas import REVERSIBLE_ACTIONS, ActionStatus, Rollback
+
+    done = case.action_result
+    if done is None or done.status != ActionStatus.SUCCEEDED:
+        raise DecisionRefused("there is no successful action on this case to undo")
+    if case.rollback is not None and case.rollback.result.status == ActionStatus.SUCCEEDED:
+        raise DecisionRefused("the action was already undone")
+    if done.action_type not in REVERSIBLE_ACTIONS:
+        raise DecisionRefused(f"{done.action_type.value} cannot be undone (the process is gone or the old password "
+                              "is not kept); the reviewer must fix this by hand")
+    result = undo_simulated(done) if done.simulated else undo_lab(done)
+    rollback = Rollback(reviewer=reviewer, reason=reason, result=result, rolled_back_at=datetime.now(UTC))
+    repo.add_audit(session, case.case_id, "rollback", f"{result.detail} (reason: {reason})", actor=reviewer,
+                   data=rollback.model_dump(mode="json"))
+    return repo.update_case(session, case.model_copy(update={"rollback": rollback}), actor=reviewer,
+                            message="Action undone" if result.status == ActionStatus.SUCCEEDED else "Undo failed")

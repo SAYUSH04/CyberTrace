@@ -1,0 +1,54 @@
+[
+  {
+    "event_id": "E1401",
+    "timestamp": "2026-12-09T03:10:00Z",
+    "source": "dns_log",
+    "event_type": "dns_query",
+    "outcome": "success",
+    "asset_id": "db-03",
+    "destination": "203.0.113.99:53",
+    "raw": {
+      "queries": 3412,
+      "avg_name_length": 61
+    },
+    "message": "db-03 sent 3,412 TXT queries for long random names under t.cdn-sync.example in 10 minutes"
+  },
+  {
+    "event_id": "E1402",
+    "timestamp": "2026-12-09T03:10:00Z",
+    "source": "firewall_log",
+    "event_type": "outbound_connection",
+    "outcome": "success",
+    "asset_id": "db-03",
+    "destination": "203.0.113.99:53",
+    "raw": {
+      "interval_seconds": 60
+    },
+    "message": "db-03 sends UDP 53 directly to 203.0.113.99 every 60 seconds, bypassing the company DNS server"
+  },
+  {
+    "event_id": "E1403",
+    "timestamp": "2026-12-09T02:58:12Z",
+    "source": "endpoint_log",
+    "event_type": "process_start",
+    "outcome": "success",
+    "principal": "SYSTEM",
+    "asset_id": "db-03",
+    "process": "updater.exe",
+    "file_path": "C:\\ProgramData\\updater.exe",
+    "message": "updater.exe started from C:\\ProgramData\\",
+    "raw": {}
+  },
+  {
+    "event_id": "E1404",
+    "timestamp": "2026-12-09T01:00:00Z",
+    "source": "endpoint_log",
+    "event_type": "backup",
+    "outcome": "success",
+    "principal": "SYSTEM",
+    "asset_id": "db-03",
+    "process": "sqlbackup.exe",
+    "message": "Nightly database backup finished (routine)",
+    "raw": {}
+  }
+]

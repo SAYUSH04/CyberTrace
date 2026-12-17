@@ -1,7 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api } from '../api'
 import { SeverityBadge, StatusBadge } from '../components/Badge'
 import { LabPanel } from '../components/LabPanel'
+import { MetricsBar } from '../components/MetricsBar'
+import { MonitorPanel } from '../components/MonitorPanel'
+import { type LiveEvent, throttle, useLiveEvents } from '../live'
 import { formatTime } from '../format'
 import type { CaseSummary } from '../types'
 
@@ -21,6 +24,19 @@ export function CaseList({ open }: { open: (id: string) => void }) {
     }
   }
 
+  // Day 18: the list updates itself when any case changes, and briefly highlights the changed rows.
+  const [changed, setChanged] = useState<Set<string>>(new Set())
+  const reload = useMemo(() => throttle(() => { load() }, 500), [])
+  useLiveEvents(useCallback((e: LiveEvent) => {
+    if (e.type !== 'case' && e.type !== 'new_case') return
+    if (e.case_id) {
+      const id = e.case_id
+      setChanged(s => new Set(s).add(id))
+      setTimeout(() => setChanged(s => { const n = new Set(s); n.delete(id); return n }), 2000)
+    }
+    reload()
+  }, [reload]))
+
   useEffect(() => {
     load()
     api.listScenarios().then(s => { setScenarios(s); setScenario(s[0] ?? '') }).catch(() => {})
@@ -39,6 +55,14 @@ export function CaseList({ open }: { open: (id: string) => void }) {
   }
 
   const waiting = cases?.filter(c => c.status === 'NEEDS_REVIEW').length ?? 0
+  // Day 20: filters
+  const [fStatus, setFStatus] = useState('')
+  const [fSeverity, setFSeverity] = useState('')
+  const [fText, setFText] = useState('')
+  const statuses = [...new Set(cases?.map(c => c.status) ?? [])].sort()
+  const SEVERITIES = ['critical', 'high', 'medium', 'low', 'info', 'unknown']
+  const shown = (cases ?? []).filter(c => (!fStatus || c.status === fStatus) && (!fSeverity || c.severity === fSeverity)
+    && (!fText || `${c.rule_name} ${c.user ?? ''} ${c.host ?? ''} ${c.source_ip ?? ''} ${c.response ?? ''}`.toLowerCase().includes(fText.toLowerCase())))
 
   return (
     <>
@@ -52,22 +76,37 @@ export function CaseList({ open }: { open: (id: string) => void }) {
             {scenarios.map(s => <option key={s} value={s}>{s}</option>)}
           </select>
           <button onClick={submit} disabled={busy || !scenario}>{busy ? 'Investigating...' : 'Submit scenario alert'}</button>
-          <button className="secondary" onClick={load}>Refresh</button>
-        </div>
+                  </div>
       </section>
+      <MetricsBar />
+      <MonitorPanel />
       <LabPanel onNewCases={ids => (ids.length === 1 ? open(ids[0]) : load())} />
       {error && <p className="alert bad">{error}</p>}
       {cases && cases.length === 0 && (
         <p className="card muted">No cases yet. Pick a scenario and click "Submit scenario alert".</p>
       )}
       {cases && cases.length > 0 && (
+        <div className="filters">
+          <select value={fStatus} onChange={e => setFStatus(e.target.value)} aria-label="Status">
+            <option value="">All statuses</option>
+            {statuses.map(s => <option key={s} value={s}>{s.replace('_', ' ')} ({cases.filter(c => c.status === s).length})</option>)}
+          </select>
+          <select value={fSeverity} onChange={e => setFSeverity(e.target.value)} aria-label="Severity">
+            <option value="">All severities</option>
+            {SEVERITIES.filter(v => cases.some(c => c.severity === v)).map(v => <option key={v} value={v}>{v} ({cases.filter(c => c.severity === v).length})</option>)}
+          </select>
+          <input placeholder="Search alert, user, host, IP, response" value={fText} onChange={e => setFText(e.target.value)} />
+          <span className="muted small">{shown.length} of {cases.length} shown</span>
+        </div>
+      )}
+      {cases && cases.length > 0 && (
         <table className="card cases">
           <thead>
-            <tr><th>Case</th><th>Status</th><th>Severity</th><th>Alert</th><th>User</th><th>Host</th><th>Source IP</th><th>Created (UTC)</th></tr>
+            <tr><th>Case</th><th>Status</th><th>Severity</th><th>Alert</th><th>User</th><th>Host</th><th>Source IP</th><th>Response</th><th>Created (UTC)</th></tr>
           </thead>
           <tbody>
-            {cases.map(c => (
-              <tr key={c.case_id} onClick={() => open(c.case_id)} className={c.status === 'NEEDS_REVIEW' ? 'attention' : ''}>
+            {shown.map(c => (
+              <tr key={c.case_id} onClick={() => open(c.case_id)} className={[c.status === 'NEEDS_REVIEW' ? 'attention' : '', changed.has(c.case_id) ? 'flash' : ''].join(' ')}>
                 <td><a href={`#/cases/${c.case_id}`}>{c.case_id}</a></td>
                 <td><StatusBadge status={c.status} /></td>
                 <td><SeverityBadge severity={c.severity} /></td>
@@ -75,6 +114,7 @@ export function CaseList({ open }: { open: (id: string) => void }) {
                 <td>{c.user ?? '-'}</td>
                 <td>{c.host ?? '-'}</td>
                 <td><code>{c.source_ip ?? '-'}</code></td>
+                <td>{c.response ? <code>{c.response}</code> : '-'}{c.outcome && <div className="muted small">{c.outcome}</div>}</td>
                 <td>{formatTime(c.created_at)}</td>
               </tr>
             ))}

@@ -1,0 +1,123 @@
+{
+  "alert_category": "Privilege escalation and backdoor account",
+  "severity": "high",
+  "confidence": "high",
+  "confidence_reason": "The sequence is complete in the logs: sudo refused for jdoe, a new executable in a hidden temp folder whose child ran as root, then a new UID 0 account that logged in from the same address as jdoe.",
+  "summary": "jdoe logged in to app-02 from 10.0.3.44, was refused sudo, then ran /tmp/.p/pwnkit, which started a root process. Seconds later a new account sysadm2 with UID 0 was created and logged in from 10.0.3.44. sysadm2 is a hidden root account and should be disabled at once; jdoe's own account needs a separate review.",
+  "affected_entities": {
+    "users": [
+      "jdoe",
+      "sysadm2",
+      "root"
+    ],
+    "hosts": [
+      "app-02"
+    ],
+    "ips": [
+      "10.0.3.44"
+    ],
+    "domains": [],
+    "processes": [
+      "pwnkit"
+    ]
+  },
+  "timeline": [
+    {
+      "timestamp": "2026-12-07T14:02:11Z",
+      "event_id": "E1201",
+      "description": "jdoe logs in from 10.0.3.44"
+    },
+    {
+      "timestamp": "2026-12-07T14:03:40Z",
+      "event_id": "E1202",
+      "description": "sudo refused for jdoe"
+    },
+    {
+      "timestamp": "2026-12-07T14:05:02Z",
+      "event_id": "E1203",
+      "description": "/tmp/.p/pwnkit created"
+    },
+    {
+      "timestamp": "2026-12-07T14:05:09Z",
+      "event_id": "E1204",
+      "description": "pwnkit starts a root process"
+    },
+    {
+      "timestamp": "2026-12-07T14:05:31Z",
+      "event_id": "E1205",
+      "description": "sysadm2 created with UID 0"
+    },
+    {
+      "timestamp": "2026-12-07T14:06:02Z",
+      "event_id": "E1206",
+      "description": "sysadm2 logs in from 10.0.3.44"
+    }
+  ],
+  "claims": [
+    {
+      "claim_id": "C1",
+      "statement": "jdoe logged in to app-02 from 10.0.3.44 and was refused sudo two minutes later.",
+      "claim_type": "observation",
+      "evidence_event_ids": [
+        "E1201",
+        "E1202"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C2",
+      "statement": "jdoe created /tmp/.p/pwnkit on app-02 and ran it; its child process ran as root.",
+      "claim_type": "observation",
+      "evidence_event_ids": [
+        "E1203",
+        "E1204"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C3",
+      "statement": "root created sysadm2 with UID 0 on app-02, and sysadm2 logged in from 10.0.3.44 31 seconds later.",
+      "claim_type": "observation",
+      "evidence_event_ids": [
+        "E1205",
+        "E1206"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C4",
+      "statement": "pwnkit was used to gain root on app-02 and sysadm2 is a backdoor account made with it.",
+      "claim_type": "inference",
+      "evidence_event_ids": [
+        "E1202",
+        "E1204",
+        "E1205",
+        "E1206"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C5",
+      "statement": "Disable sysadm2 now, then review jdoe and rebuild app-02 if root access is confirmed.",
+      "claim_type": "recommendation",
+      "evidence_event_ids": [
+        "E1205",
+        "E1206"
+      ],
+      "contradicting_event_ids": []
+    }
+  ],
+  "unknowns": [
+    "Whether jdoe acted or jdoe's password was used by someone else",
+    "What else ran as root between 14:05 and 14:06",
+    "Which program 10.0.3.44 is (inventory not searched)"
+  ],
+  "proposed_action": {
+    "action_type": "disable_account",
+    "target": "sysadm2",
+    "reason": "A hidden second root account is in use.",
+    "expected_benefit": "Removes the backdoor login at once.",
+    "possible_impact": "None for normal users; sysadm2 is not a known account.",
+    "reversible": true
+  }
+}

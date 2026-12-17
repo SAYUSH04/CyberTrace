@@ -1,0 +1,27 @@
+{
+  "scenario": "L - ransomware",
+  "note": "Day 20: critical, isolate_host, approved.",
+  "must_cite_event_ids": [
+    "E1003",
+    "E1004",
+    "E1006"
+  ],
+  "must_not_cite_as_evidence": [
+    "E1007"
+  ],
+  "acceptable_severity": [
+    "critical"
+  ],
+  "acceptable_actions": [
+    {
+      "action_type": "isolate_host",
+      "target": "hr-laptop-07"
+    }
+  ],
+  "review": {
+    "decision": "approve",
+    "reason": "Active encryption: isolate now"
+  },
+  "final_status": "CLOSED",
+  "final_check_outcome": "inconclusive"
+}

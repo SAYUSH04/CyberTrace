@@ -23,6 +23,14 @@ EXPECTED = {
     "i_cryptominer": {"T1564.001", "T1496", "T1190"},
     "j_malicious_download": {"T1566.002", "T1036.007"},
     "k_phished_password": {"T1078", "T1133", "T1566.002", "T1039"},
+    # Day 20
+    "l_ransomware": {"T1204.002", "T1486", "T1490"},
+    "m_vulnerability_scan": {"T1046"},
+    "n_privilege_escalation": {"T1068", "T1136.001", "T1564.001"},
+    "o_insider_exfiltration": {"T1567", "T1039"},
+    "p_dns_tunnel": {"T1071.004"},
+    "q_oncall_admin": {"T1133"},
+    "r_sql_injection": {"T1190"},
 }
 
 

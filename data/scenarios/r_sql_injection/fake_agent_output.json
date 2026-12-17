@@ -1,0 +1,105 @@
+{
+  "alert_category": "SQL injection (web application attack)",
+  "severity": "high",
+  "confidence": "high",
+  "confidence_reason": "The requests carry SQL injection payloads from a scanning tool, the WAF matched 214 of them, and one UNION query returned 48 KB, so data probably came back.",
+  "summary": "203.0.113.150 used sqlmap against /products on web-02. The WAF only logged the 214 matching requests (detect-only mode). A UNION SELECT for usernames and password hashes returned 200 with 48 KB, so the user table may have been read. The reputation service lists the address for web attacks.",
+  "affected_entities": {
+    "users": [],
+    "hosts": [
+      "web-02"
+    ],
+    "ips": [
+      "203.0.113.150"
+    ],
+    "domains": [],
+    "processes": []
+  },
+  "timeline": [
+    {
+      "timestamp": "2026-12-11T11:20:01Z",
+      "event_id": "E1601",
+      "description": "First injection payload (500)"
+    },
+    {
+      "timestamp": "2026-12-11T11:20:09Z",
+      "event_id": "E1602",
+      "description": "UNION SELECT returns 48 KB"
+    },
+    {
+      "timestamp": "2026-12-11T11:20:15Z",
+      "event_id": "E1603",
+      "description": "WAF matched 214 requests (detect only)"
+    }
+  ],
+  "claims": [
+    {
+      "claim_id": "C1",
+      "statement": "203.0.113.150 sent SQL injection payloads to /products on web-02 using sqlmap.",
+      "claim_type": "observation",
+      "evidence_event_ids": [
+        "E1601",
+        "E1602"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C2",
+      "statement": "A UNION SELECT for usernames and password hashes from 203.0.113.150 returned 200 with 48 KB.",
+      "claim_type": "observation",
+      "evidence_event_ids": [
+        "E1602"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C3",
+      "statement": "The WAF on web-02 matched 214 requests from 203.0.113.150 but was in detect-only mode.",
+      "claim_type": "observation",
+      "evidence_event_ids": [
+        "E1603"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C4",
+      "statement": "The reputation service scores 203.0.113.150 at 84 for web attacks.",
+      "claim_type": "observation",
+      "evidence_event_ids": [
+        "T1"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C5",
+      "statement": "Usernames and password hashes were probably read from the shop database.",
+      "claim_type": "inference",
+      "evidence_event_ids": [
+        "E1602"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C6",
+      "statement": "Block 203.0.113.150, switch the WAF to blocking and reset shop passwords.",
+      "claim_type": "recommendation",
+      "evidence_event_ids": [
+        "E1603",
+        "T1"
+      ],
+      "contradicting_event_ids": []
+    }
+  ],
+  "unknowns": [
+    "Which rows the 48 KB response held (the response body is not logged)",
+    "Whether other addresses used the same flaw"
+  ],
+  "proposed_action": {
+    "action_type": "block_ip",
+    "target": "203.0.113.150",
+    "reason": "Active SQL injection from a listed address.",
+    "expected_benefit": "Stops the requests while the flaw is fixed.",
+    "possible_impact": "None for shoppers; the address is not a customer.",
+    "reversible": true
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "note": "203.0.113.77 is listed for ransomware.",
+  "ips": {
+    "203.0.113.77": {
+      "abuse_confidence_score": 91,
+      "total_reports": 140,
+      "country": "Unknown (documentation range)",
+      "usage_type": "Ransomware command and control"
+    }
+  },
+  "force_error": {}
+}

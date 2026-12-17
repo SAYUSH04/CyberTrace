@@ -1,0 +1,17 @@
+{
+  "alert_id": "SIEM-L-0001",
+  "source": "simulated_siem",
+  "rule_name": "Mass file encryption and shadow copy deletion",
+  "description": "hr-laptop-07 deleted its shadow copies and renamed over a thousand files to .locked within a minute.",
+  "timestamp": "2026-12-04T09:01:30Z",
+  "severity": "critical",
+  "user": "priya",
+  "host": "hr-laptop-07",
+  "raw": {
+    "rule_id": "EDR-RANSOM-01",
+    "matched_events": [
+      "E1003",
+      "E1004"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "scenario": "P - DNS tunnelling",
+  "note": "Day 20: critical, request more evidence.",
+  "must_cite_event_ids": [
+    "E1401",
+    "E1402",
+    "T1"
+  ],
+  "must_not_cite_as_evidence": [
+    "E1404"
+  ],
+  "acceptable_severity": [
+    "high",
+    "critical"
+  ],
+  "acceptable_actions": [
+    {
+      "action_type": "block_ip",
+      "target": "203.0.113.99"
+    }
+  ],
+  "review": {
+    "decision": "request_more_evidence",
+    "reason": "Which process on db-03 sends the queries, and did any data leave?"
+  },
+  "final_status": "NEEDS_REVIEW"
+}

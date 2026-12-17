@@ -1,0 +1,27 @@
+{
+  "scenario": "O - insider data theft",
+  "note": "Day 20: escalate.",
+  "must_cite_event_ids": [
+    "E1301",
+    "E1303",
+    "E1304"
+  ],
+  "must_not_cite_as_evidence": [
+    "E1305"
+  ],
+  "acceptable_severity": [
+    "medium",
+    "high"
+  ],
+  "acceptable_actions": [
+    {
+      "action_type": "escalate_to_analyst",
+      "target": null
+    }
+  ],
+  "review": {
+    "decision": "escalate",
+    "reason": "Insider case: HR and legal must decide"
+  },
+  "final_status": "ESCALATED"
+}

@@ -180,6 +180,79 @@ def execute_lab(action: ProposedAction) -> ActionResult:
                         simulated=False, detail=detail, executed_at=now, commands=log)
 
 
+# ---------- undo (Day 19) ----------
+
+def _must(cmd: list[str], log: list[str]) -> None:
+    r = on_target(*cmd)
+    _note(log, " ".join(cmd), r)
+    if not r.ok:
+        raise RuntimeError(r.output.strip() or f"{cmd[0]} failed")
+
+
+def _unblock_ip(ip: str, log: list[str]) -> str:
+    ipaddress.ip_address(ip)
+    removed = 0
+    while on_target("iptables", "-C", BLOCK_CHAIN, "-s", ip, "-j", "DROP").ok:
+        _must(["iptables", "-D", BLOCK_CHAIN, "-s", ip, "-j", "DROP"], log)
+        removed += 1
+    if not removed:
+        return f"{ip} was not blocked any more on {settings.lab_host}; nothing to undo"
+    return f"Removed the DROP rule for {ip} from {BLOCK_CHAIN} on {settings.lab_host}"
+
+
+def _enable_account(user: str, log: list[str]) -> str:
+    if not USER_RE.match(user) or not on_target("id", "-u", user).ok:
+        raise RuntimeError(f"there is no account {user!r} on {settings.lab_host}")
+    _must(["usermod", "-U", user], log)
+    return f"Unlocked account {user} on {settings.lab_host} with usermod -U"
+
+
+def _reconnect_host(host: str, log: list[str]) -> str:
+    while on_target("iptables", "-C", "INPUT", "-j", ISOLATE_CHAIN).ok:
+        _must(["iptables", "-D", "INPUT", "-j", ISOLATE_CHAIN], log)
+    on_target("iptables", "-F", ISOLATE_CHAIN)
+    on_target("iptables", "-X", ISOLATE_CHAIN)
+    log.append(f"$ iptables -F {ISOLATE_CHAIN}; iptables -X {ISOLATE_CHAIN}")
+    return f"Reconnected {host}: removed the isolation chain {ISOLATE_CHAIN}"
+
+
+def _restore_file(path: str, detail: str, log: list[str]) -> str:
+    m = re.search(r"sha256 ([0-9a-f]{64})", detail)
+    if not m or not path.startswith(QUARANTINE_FROM) or ".." in path.split("/"):
+        raise RuntimeError("the quarantined copy of this file is not known")
+    src = f"{QUARANTINE_DIR}/{m.group(1)}"
+    if not on_target("test", "-e", src).ok:
+        raise RuntimeError(f"{src} is no longer in quarantine")
+    if on_target("test", "-e", path).ok:
+        raise RuntimeError(f"{path} exists again; not overwriting it")
+    _must(["mv", src, path], log)
+    _must(["chmod", "644", path], log)  # readable, not runnable: a reviewer re-enables running on purpose
+    return f"Restored {path} from {src} on {settings.lab_host} (mode 644: it cannot be run until someone allows it)"
+
+
+def undo_lab(done: ActionResult) -> ActionResult:
+    """Undo a real lab action (only REVERSIBLE_ACTIONS reach here). Every command is kept, like execute_lab."""
+    now = datetime.now(UTC)
+    log: list[str] = []
+    try:
+        match done.action_type:
+            case ActionType.BLOCK_IP:
+                detail = _unblock_ip(done.target or "", log)
+            case ActionType.DISABLE_ACCOUNT:
+                detail = _enable_account(done.target or "", log)
+            case ActionType.ISOLATE_HOST:
+                detail = _reconnect_host(done.target or "", log)
+            case ActionType.QUARANTINE_FILE:
+                detail = _restore_file(done.target or "", done.detail, log)
+            case _:
+                raise RuntimeError(f"{done.action_type.value} cannot be undone")
+    except (LabUnavailable, RuntimeError, ValueError) as exc:
+        return ActionResult(action_type=done.action_type, target=done.target, status=ActionStatus.FAILED,
+                            simulated=False, detail=f"Undo failed: {exc}", executed_at=now, commands=log)
+    return ActionResult(action_type=done.action_type, target=done.target, status=ActionStatus.SUCCEEDED,
+                        simulated=False, detail=detail, executed_at=now, commands=log)
+
+
 # ---------- post-action check ----------
 
 class _Evidence:

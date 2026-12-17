@@ -1,0 +1,57 @@
+[
+  {
+    "event_id": "E1501",
+    "timestamp": "2026-12-10T02:14:08Z",
+    "source": "vpn_log",
+    "event_type": "successful_login",
+    "outcome": "success",
+    "principal": "maria",
+    "asset_id": "vpn-gw",
+    "source_ip": "198.51.100.40",
+    "message": "VPN login for maria from 198.51.100.40",
+    "raw": {}
+  },
+  {
+    "event_id": "E1502",
+    "timestamp": "2026-12-10T02:14:20Z",
+    "source": "mfa_log",
+    "event_type": "mfa_approved",
+    "outcome": "success",
+    "principal": "maria",
+    "asset_id": "vpn-gw",
+    "message": "MFA push approved on maria's registered phone",
+    "raw": {}
+  },
+  {
+    "event_id": "E1503",
+    "timestamp": "2026-12-10T02:16:02Z",
+    "source": "auth_log",
+    "event_type": "successful_login",
+    "outcome": "success",
+    "principal": "maria",
+    "asset_id": "prod-db-01",
+    "source_ip": "198.51.100.40",
+    "message": "maria logged in to prod-db-01 with an admin account",
+    "raw": {}
+  },
+  {
+    "event_id": "E1504",
+    "timestamp": "2026-12-09T09:00:00Z",
+    "source": "oncall_roster",
+    "event_type": "oncall_shift",
+    "outcome": "success",
+    "principal": "maria",
+    "message": "maria is on call for database incidents 9-10 Dec",
+    "raw": {}
+  },
+  {
+    "event_id": "E1505",
+    "timestamp": "2026-12-10T02:10:31Z",
+    "source": "monitoring",
+    "event_type": "incident_opened",
+    "outcome": "success",
+    "asset_id": "prod-db-01",
+    "message": "Incident INC-7734: prod-db-01 disk 95% full, paged on-call",
+    "raw": {}
+  }
+]

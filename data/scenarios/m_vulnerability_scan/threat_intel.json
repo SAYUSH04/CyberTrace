@@ -1,0 +1,5 @@
+{
+  "note": "Internal IPs only: no lookups.",
+  "ips": {},
+  "force_error": {}
+}

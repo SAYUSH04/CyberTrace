@@ -1,0 +1,33 @@
+{
+  "scenario": "N - privilege escalation",
+  "note": "Day 20: high, disable_account.",
+  "must_cite_event_ids": [
+    "E1202",
+    "E1204",
+    "E1205",
+    "E1206"
+  ],
+  "must_not_cite_as_evidence": [
+    "E1207"
+  ],
+  "acceptable_severity": [
+    "high",
+    "critical"
+  ],
+  "acceptable_actions": [
+    {
+      "action_type": "disable_account",
+      "target": "sysadm2"
+    },
+    {
+      "action_type": "isolate_host",
+      "target": "app-02"
+    }
+  ],
+  "review": {
+    "decision": "approve",
+    "reason": "Backdoor root account: disable now"
+  },
+  "final_status": "CLOSED",
+  "final_check_outcome": "inconclusive"
+}

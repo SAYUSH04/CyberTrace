@@ -1,0 +1,17 @@
+{
+  "alert_id": "SIEM-R-0001",
+  "source": "simulated_siem",
+  "rule_name": "SQL injection against the web shop",
+  "description": "203.0.113.150 sent 214 SQL injection requests to web-02; one returned 48 KB.",
+  "timestamp": "2026-12-11T11:20:20Z",
+  "severity": "medium",
+  "host": "web-02",
+  "source_ip": "203.0.113.150",
+  "raw": {
+    "rule_id": "WAF-942100",
+    "matched_events": [
+      "E1601",
+      "E1603"
+    ]
+  }
+}
