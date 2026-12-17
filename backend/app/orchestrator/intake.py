@@ -36,3 +36,34 @@ def intake_alert(session: Session, alert: AlertIn, log_source: str) -> Case:
     case = case.model_copy(update={"related_event_ids": [e.event_id for e in result.events],
                                    "unavailable_sources": result.unavailable_sources})
     return repo.update_case(session, case)
+
+
+def refresh_alert(session: Session, case: Case, alert: AlertIn) -> Case:
+    """Day 18: the same attack grew (more events, a success, a stronger rule) while the case is open.
+
+    The case gets the new alert, the log search runs again (new events are added), and
+    the current report, if any, moves to report_history: the case must be analysed again,
+    and a reviewer can no longer approve the old report (its version is out of date).
+    """
+    from ..schemas import ReportVersion
+
+    alert = normalise_alert(alert)
+    result = search_logs(case.log_source, SearchQuery.for_alert(alert))
+    have = set(case.related_event_ids)
+    new_events = [e for e in result.events if e.event_id not in have]
+    repo.store_case_events(session, case.case_id, new_events)
+    repo.add_audit(session, case.case_id, "alert_update",
+                   f"The alert was updated by its source ({alert.rule_name}); {len(new_events)} new related events",
+                   data={"rule_name": alert.rule_name, "severity": alert.severity.value,
+                         "new_event_ids": [e.event_id for e in new_events]})
+    update = {"alert": alert, "related_event_ids": [*case.related_event_ids, *(e.event_id for e in new_events)]}
+    if case.agent_result is not None:
+        old = ReportVersion(version=case.report_version, agent_result=case.agent_result, agent_model=case.agent_model,
+                            evidence_check=case.evidence_check, policy_precheck=case.policy_precheck,
+                            created_at=case.report_created_at or case.updated_at,
+                            replaced_because="the alert was updated with new activity before a decision")
+        update |= {"agent_result": None, "evidence_check": None, "policy_precheck": None,
+                   "report_history": [*case.report_history, old]}
+    case = case.model_copy(update=update)
+    status = None  # keep the status: analyse_case starts from RECEIVED, FAILED or NEEDS_REVIEW
+    return repo.update_case(session, case, status, message="New activity: the case will be analysed again")

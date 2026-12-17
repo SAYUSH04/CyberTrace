@@ -109,3 +109,16 @@ export interface LabStatus {
 export interface WazuhStatus { running: boolean; error?: string; alerts?: number; high_level_alerts?: number; min_level?: number }
 export interface WazuhSyncResult { wazuh_alerts: number; case_alerts: number; new_case_ids: string[]; already_open: string[] }
 export interface LabDetectResult { log_events: number; alerts_found: number; new_case_ids: string[]; already_open: string[] }
+
+// Day 18: the live monitor (GET /api/monitor)
+export interface MonitorSource { available: boolean; events?: number; alerts?: number; new_cases?: number; read_ms?: number; error?: string }
+export interface MonitorStatus {
+  running: boolean
+  interval_seconds: number
+  rounds: number
+  cases_opened: number
+  last_round_at: string | null
+  analysis_queue: number
+  dashboards_connected: number
+  sources: Record<string, MonitorSource>
+}

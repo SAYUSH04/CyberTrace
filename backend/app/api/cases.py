@@ -54,11 +54,15 @@ def _case_or_404(session: Session, case_id: str) -> Case:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"No case {case_id!r}") from None
 
 
-def _intake_and_analyse(request: Request, session: Session, alert: AlertIn, scenario: str, analyse: bool) -> Case:
+def _intake_and_analyse(request: Request, session: Session, alert: AlertIn, scenario: str, analyse: bool,
+                        wait: bool = True) -> Case:
     try:
         case = intake_alert(session, alert, _known_scenario(scenario))
     except NormalisationError as exc:
         raise HTTPException(422, str(exc)) from None
+    if analyse and not wait:  # Day 18: answer at once; the case updates live as the agent works
+        request.app.state.worker.submit(case.case_id)
+        return case
     return analyse_case(session, case, request.app.state.llm_for_case) if analyse else case
 
 
@@ -68,10 +72,11 @@ def submit_alert(
     request: Request,
     scenario: str = Query(default=settings.default_scenario, description="Scenario whose logs to search (MVP)"),
     analyse: bool = Query(default=True, description="Run the agent right away (false = stop at RECEIVED)"),
+    wait: bool = Query(default=True, description="false = return at once and analyse in the background (for SIEM webhooks)"),
     session: Session = Depends(get_session),
 ) -> Case:
     """Submit an alert: create a case, fetch related logs, and (by default) run the agent up to NEEDS_REVIEW."""
-    return _intake_and_analyse(request, session, alert, scenario, analyse)
+    return _intake_and_analyse(request, session, alert, scenario, analyse, wait)
 
 
 @router.get("/cases", response_model=list[CaseSummary])
@@ -106,11 +111,11 @@ def get_scenarios() -> list[str]:
 
 @router.post("/scenarios/{name}/submit", response_model=Case, status_code=status.HTTP_201_CREATED,
              tags=["scenarios"])
-def submit_scenario(name: str, request: Request, analyse: bool = True,
+def submit_scenario(name: str, request: Request, analyse: bool = True, wait: bool = True,
                     session: Session = Depends(get_session)) -> Case:
     """Demo shortcut: submit the scenario's own alert.json."""
     alert = load_scenario(_known_scenario(name)).alert
-    return _intake_and_analyse(request, session, alert, name, analyse)
+    return _intake_and_analyse(request, session, alert, name, analyse, wait)
 
 
 @router.post("/cases/{case_id}/analyse", response_model=Case)

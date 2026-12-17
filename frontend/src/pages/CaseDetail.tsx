@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { type LiveEvent, throttle, useLiveEvents } from '../live'
 import { api } from '../api'
 import { ApprovalPanel } from '../components/ApprovalPanel'
 import { SeverityBadge, StatusBadge, Tag } from '../components/Badge'
@@ -33,6 +34,10 @@ export function CaseDetail({ id, back }: { id: string; back: () => void }) {
   }
 
   useEffect(() => { load() }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Day 18: the page follows the case live (analysis finished, new activity, action result).
+  const reload = useMemo(() => throttle(() => { load() }, 300), [id]) // eslint-disable-line react-hooks/exhaustive-deps
+  useLiveEvents(useCallback((e: LiveEvent) => { if (e.case_id === id) reload() }, [id, reload]))
 
   function highlight(eventId: string) {
     setFocus(eventId)

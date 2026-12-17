@@ -75,7 +75,7 @@ Run these from the `backend` folder:
 
 ```bash
 cd backend
-pytest                              # expected: 258 passed
+pytest                              # expected: 269 passed
 ruff check .                        # expected: All checks passed!
 python scripts/check_scenarios.py   # expected: OK    a_suspicious_login: 12 events, 3 post-action events
 python scripts/check_gemini.py      # expected: OK  model=... and a small JSON answer
@@ -231,6 +231,13 @@ python scripts/lab.py demo --kind wazuh    # Wazuh detects the SSH brute force -
 ```
 
 See [docs/WAZUH.md](docs/WAZUH.md).
+
+## Live mode (Day 18)
+
+Set `MONITOR_ENABLED=true` in `.env`: the backend then watches the lab and Wazuh by itself, opens a
+case for each new attack, analyses it in the background, and the dashboard updates live (no Refresh).
+An attack that grows while its case is open (e.g. the password guess finally works) updates that case
+and re-analyses it. See [docs/LIVE.md](docs/LIVE.md).
 
 ## Prepare a demo (Day 7)
 

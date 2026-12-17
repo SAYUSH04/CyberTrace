@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api } from '../api'
 import { SeverityBadge, StatusBadge } from '../components/Badge'
 import { LabPanel } from '../components/LabPanel'
+import { MonitorPanel } from '../components/MonitorPanel'
+import { type LiveEvent, throttle, useLiveEvents } from '../live'
 import { formatTime } from '../format'
 import type { CaseSummary } from '../types'
 
@@ -20,6 +22,19 @@ export function CaseList({ open }: { open: (id: string) => void }) {
       setError((e as Error).message)
     }
   }
+
+  // Day 18: the list updates itself when any case changes, and briefly highlights the changed rows.
+  const [changed, setChanged] = useState<Set<string>>(new Set())
+  const reload = useMemo(() => throttle(() => { load() }, 500), [])
+  useLiveEvents(useCallback((e: LiveEvent) => {
+    if (e.type !== 'case' && e.type !== 'new_case') return
+    if (e.case_id) {
+      const id = e.case_id
+      setChanged(s => new Set(s).add(id))
+      setTimeout(() => setChanged(s => { const n = new Set(s); n.delete(id); return n }), 2000)
+    }
+    reload()
+  }, [reload]))
 
   useEffect(() => {
     load()
@@ -52,9 +67,9 @@ export function CaseList({ open }: { open: (id: string) => void }) {
             {scenarios.map(s => <option key={s} value={s}>{s}</option>)}
           </select>
           <button onClick={submit} disabled={busy || !scenario}>{busy ? 'Investigating...' : 'Submit scenario alert'}</button>
-          <button className="secondary" onClick={load}>Refresh</button>
-        </div>
+                  </div>
       </section>
+      <MonitorPanel />
       <LabPanel onNewCases={ids => (ids.length === 1 ? open(ids[0]) : load())} />
       {error && <p className="alert bad">{error}</p>}
       {cases && cases.length === 0 && (
@@ -67,7 +82,7 @@ export function CaseList({ open }: { open: (id: string) => void }) {
           </thead>
           <tbody>
             {cases.map(c => (
-              <tr key={c.case_id} onClick={() => open(c.case_id)} className={c.status === 'NEEDS_REVIEW' ? 'attention' : ''}>
+              <tr key={c.case_id} onClick={() => open(c.case_id)} className={[c.status === 'NEEDS_REVIEW' ? 'attention' : '', changed.has(c.case_id) ? 'flash' : ''].join(' ')}>
                 <td><a href={`#/cases/${c.case_id}`}>{c.case_id}</a></td>
                 <td><StatusBadge status={c.status} /></td>
                 <td><SeverityBadge severity={c.severity} /></td>

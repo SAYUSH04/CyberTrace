@@ -57,6 +57,14 @@ class Settings(BaseSettings):
     wazuh_alerts_file: str = ""
     wazuh_min_level: int = 10  # Wazuh alerts at or above this level open a case
 
+    # Day 18: live monitoring. When enabled, the backend reads the lab, its sensor and Wazuh every
+    # few seconds and opens cases by itself; analysis runs in the background.
+    monitor_enabled: bool = False
+    monitor_interval_seconds: float = 5.0
+    # An attack still in progress keeps adding events. Re-analyse an open case for more of the
+    # same at most this often (saves LLM calls); a new rule or higher severity re-analyses at once.
+    monitor_reanalyse_seconds: float = 30.0
+
     # MVP only: one reviewer account. Replaced by real users and roles later.
     reviewer_username: str = "reviewer"
     reviewer_password: str = "change-me"

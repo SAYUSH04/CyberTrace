@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..realtime import bus
 from ..schemas import AlertIn, Case, CaseStatus, NormalisedEvent, can_transition
 from .models import AuditRow, CaseEventRow, CaseRow
 
@@ -49,6 +50,7 @@ def create_case(session: Session, alert: AlertIn, log_source: str) -> Case:
     add_audit(session, case.case_id, "intake", "Alert received and case created",
               data={"alert_id": alert.alert_id, "rule_name": alert.rule_name})
     session.commit()
+    bus.publish("case", case_id=case.case_id, status=case.status.value)
     return case
 
 
@@ -79,6 +81,7 @@ def update_case(session: Session, case: Case, new_status: CaseStatus | None = No
     updated = case.model_copy(update=updates)
     _save(session, updated)
     session.commit()
+    bus.publish("case", case_id=updated.case_id, status=updated.status.value)  # Day 18: live dashboard
     return updated
 
 
