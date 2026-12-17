@@ -25,6 +25,10 @@ class Settings(BaseSettings):
     # Then try this model instead (empty = no fallback). A lighter model is less often overloaded.
     gemini_fallback_model: str = "gemini-2.5-flash-lite"
 
+    # Phase 3: "single" = one agent (the baseline); "multi" = Triage, Investigation, Correlation,
+    # Verifier and Reporting agents. The rest of the system is the same in both modes.
+    agent_mode: str = "single"
+
     database_url: str = f"sqlite:///{REPO_ROOT / 'cybertrace.db'}"
     scenarios_dir: Path = REPO_ROOT / "data" / "scenarios"
     # MVP: alerts are investigated against this scenario's logs unless ?scenario= is given.

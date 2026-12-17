@@ -221,3 +221,23 @@ def check_evidence(result: AgentResult, alert: AlertIn, events: list[NormalisedE
 
     return EvidenceCheck(valid=not problems, cited_event_ids=sorted(cited), missing_event_ids=missing,
                          problems=problems, warnings=warnings, flagged_claim_ids=flagged)
+
+
+def check_claims(claims: list[Claim], alert: AlertIn, events: list[NormalisedEvent],
+                 intel: list[IntelResult]) -> dict[str, list[str]]:
+    """Phase 3: the claim-by-claim part of check_evidence for a list of claims on their own
+    (the Verifier runs it before any report exists). Returns {claim_id: problems}; [] = passed."""
+    by_id = {e.event_id: e for e in events}
+    intel_by_id = {t.intel_id: t for t in intel}
+    known_ids = set(by_id) | set(intel_by_id)
+    known = _known_values(alert, events, intel)
+    entity_values = {v for e in events for v in (e.principal, e.asset_id) if v}
+    entity_values |= {v for v in (alert.user, alert.host) if v}
+    all_ips = {v for v in known if IP_RE.fullmatch(v)}
+    out = {}
+    for claim in claims:
+        missing = [i for i in (*claim.evidence_event_ids, *claim.contradicting_event_ids) if i not in known_ids]
+        problems = [f"claim {claim.claim_id} cites {i}, which does not exist in the evidence" for i in missing]
+        problems += _check_claim(claim, by_id, intel_by_id, entity_values, all_ips)[0]
+        out[claim.claim_id] = problems
+    return out

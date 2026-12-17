@@ -11,6 +11,7 @@ from .attack import AttackTechnique
 from .common import StrictModel
 from .decision import Decision
 from .intel import IntelResult
+from .multi_agent import MultiAgentTrace
 from .response import ActionResult, PolicyDecision, PostActionCheck
 
 
@@ -63,6 +64,7 @@ class ReportVersion(StrictModel):
     version: int
     agent_result: AgentResult
     agent_model: str | None = None
+    agent_trace: MultiAgentTrace | None = None  # Phase 3: each agent's output (AGENT_MODE=multi)
     evidence_check: EvidenceCheck | None = None
     policy_precheck: PolicyDecision | None = None
     created_at: datetime
@@ -82,6 +84,7 @@ class Case(StrictModel):
     attack_techniques: list[AttackTechnique] = Field(default_factory=list)
     agent_result: AgentResult | None = None
     agent_model: str | None = None
+    agent_trace: MultiAgentTrace | None = None  # Phase 3: each agent's output (AGENT_MODE=multi)
     evidence_check: EvidenceCheck | None = None
     report_version: int = Field(default=0, description="1 for the first report, +1 each time the agent re-analyses")
     report_created_at: datetime | None = None
