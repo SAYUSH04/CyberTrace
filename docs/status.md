@@ -30,7 +30,7 @@ Only mark something **Done** when it is implemented and tested.
 | Day | Goal | Status |
 | --- | --- | --- |
 | 14 | Docker attack lab: real SSH brute force, real auth.log, real block/lock, real post-check | Done: docs/LAB.md, `scripts/lab.py`, dashboard "Check the lab for attacks", CI runs the lab end to end |
-| 15 | More response actions (kill process, quarantine file, reset password...) with policy, post-checks and scenarios | Planned |
+| 15 | More response actions with policy, post-checks and scenarios | Done: kill_process, quarantine_file, reset_password (policy rules, simulated and real lab versions, post-checks); scenarios I, J, K; lab endpoint sensor and fake-miner attack |
 | 16 | Real threat intel (AbuseIPDB) and MITRE ATT&CK mapping | Planned |
 | 17 | Wazuh SIEM connection | Planned |
 
@@ -38,6 +38,7 @@ Only mark something **Done** when it is implemented and tested.
 
 | Date | Change |
 | --- | --- |
+| 2026-12-16 | Day 15: new actions kill_process, quarantine_file, reset_password with policy (critical processes, system folders, protected accounts), simulated and post-action checks; real lab versions (pkill, /var/quarantine/<sha256>, random password + forced change) with real checks; lab endpoint sensor (new programs and files) and rules LAB-EXEC-TMP / LAB-FILE-TMP; fake-miner attack (`lab.py plant`, `demo --kind malware|dropper`); scenarios I (cryptominer), J (malicious download), K (phished password); events gain file_path; planted test now 78 of 78 over 10 scenarios; 228 tests passing |
 | 2026-12-16 | Day 14: Docker attack lab (lab/): target with sshd + rsyslog + iptables, attacker, employee on an internal network; auth.log parser and brute-force detection rule; POST /api/lab/detect, GET /api/lab/status, POST /api/lab/reset; approved block_ip / disable_account / isolate_host run for real in the lab with the commands kept in the case; post-action check reads firewall state, dropped-packet counters, a retry from the attacker and the new log lines; offline lab analyst for LLM_PROVIDER=fake; dashboard Attack lab box; scripts/lab.py; CI lab job; 172 tests passing |
 | 2026-12-16 | Day 12: scripts/evaluate.py: planted-error test (10 kinds of planted hallucination across 7 scenarios; catch rate, pre-Day-10 catch rate, false alarms) and live repeat runs (first-try and after-retry pass rate, unsupported claim rate, evidence coverage, expectations met, most-broken rules); first answer kept in the audit log when the retry happens; results in evaluation/results/; 151 tests passing |
 | 2026-12-16 | Day 11: policy pre-check when the report is ready (approve blocked and shown in the dashboard if policy would refuse); every decision must name the report_version it was made on (stale decisions refused); earlier reports kept in report_history after "request more evidence"; full report saved in the audit log; 147 tests passing |

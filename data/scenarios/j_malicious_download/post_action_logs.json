@@ -1,0 +1,14 @@
+[
+  {
+    "event_id": "E751",
+    "timestamp": "2026-12-03T09:20:00Z",
+    "source": "endpoint_log",
+    "event_type": "file_quarantined",
+    "outcome": "success",
+    "principal": "user02",
+    "asset_id": "laptop-02",
+    "file_path": "C:\\Users\\user02\\Downloads\\invoice_8841.pdf.exe",
+    "message": "File moved to quarantine",
+    "raw": {}
+  }
+]

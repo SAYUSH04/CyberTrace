@@ -1,0 +1,18 @@
+{
+  "note": "Phishing site and an anonymising VPN.",
+  "ips": {
+    "203.0.113.61": {
+      "abuse_confidence_score": 90,
+      "total_reports": 140,
+      "country": "Unknown (documentation range)",
+      "usage_type": "Phishing"
+    },
+    "203.0.113.60": {
+      "abuse_confidence_score": 55,
+      "total_reports": 12,
+      "country": "Unknown (documentation range)",
+      "usage_type": "VPN/Anonymiser"
+    }
+  },
+  "force_error": {}
+}

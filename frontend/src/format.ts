@@ -7,6 +7,9 @@ export const ACTION_LABELS: Record<string, string> = {
   block_ip: 'Block IP',
   disable_account: 'Disable account',
   isolate_host: 'Isolate host',
+  kill_process: 'Kill process',
+  quarantine_file: 'Quarantine file',
+  reset_password: 'Reset password',
   escalate_to_analyst: 'Escalate to analyst',
   no_action: 'No action',
 }

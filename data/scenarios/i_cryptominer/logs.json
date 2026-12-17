@@ -1,0 +1,88 @@
+[
+  {
+    "event_id": "E601",
+    "timestamp": "2026-12-03T09:58:12Z",
+    "source": "endpoint_log",
+    "event_type": "process_start",
+    "outcome": "success",
+    "principal": "www-data",
+    "asset_id": "web-01",
+    "process": "php-fpm",
+    "file_path": "/usr/sbin/php-fpm8.3",
+    "message": "php-fpm worker started (normal web server process)",
+    "raw": {}
+  },
+  {
+    "event_id": "E602",
+    "timestamp": "2026-12-03T10:14:03Z",
+    "source": "web_log",
+    "event_type": "http_request",
+    "outcome": "success",
+    "asset_id": "web-01",
+    "source_ip": "203.0.113.81",
+    "destination": "web-01:443",
+    "message": "POST /upload.php 200 (file upload, 5.2 MB)",
+    "raw": {
+      "user_agent": "python-requests/2.31"
+    }
+  },
+  {
+    "event_id": "E603",
+    "timestamp": "2026-12-03T10:14:05Z",
+    "source": "endpoint_log",
+    "event_type": "file_created",
+    "outcome": "success",
+    "principal": "www-data",
+    "asset_id": "web-01",
+    "file_path": "/tmp/.x/xmrig",
+    "message": "New executable file /tmp/.x/xmrig (5.2 MB)",
+    "raw": {
+      "sha256": "5f2d8c1a9b7e3d4c6a1f0e9d8c7b6a5f4e3d2c1b0a9f8e7d6c5b4a3f2e1d0c9b",
+      "executable": true
+    }
+  },
+  {
+    "event_id": "E604",
+    "timestamp": "2026-12-03T10:14:09Z",
+    "source": "endpoint_log",
+    "event_type": "process_start",
+    "outcome": "success",
+    "principal": "www-data",
+    "asset_id": "web-01",
+    "process": "xmrig",
+    "file_path": "/tmp/.x/xmrig",
+    "message": "xmrig started: /tmp/.x/xmrig -o 198.51.100.90:3333 --donate-level 1",
+    "raw": {
+      "parent": "php-fpm",
+      "pid": 31337
+    }
+  },
+  {
+    "event_id": "E605",
+    "timestamp": "2026-12-03T10:15:00Z",
+    "source": "endpoint_log",
+    "event_type": "high_cpu",
+    "outcome": "unknown",
+    "principal": "www-data",
+    "asset_id": "web-01",
+    "process": "xmrig",
+    "message": "xmrig used 395% CPU for 60 s",
+    "raw": {
+      "cpu_percent": 395
+    }
+  },
+  {
+    "event_id": "E606",
+    "timestamp": "2026-12-03T10:15:12Z",
+    "source": "firewall_log",
+    "event_type": "outbound_connection",
+    "outcome": "success",
+    "asset_id": "web-01",
+    "process": "xmrig",
+    "destination": "198.51.100.90:3333",
+    "message": "Outbound TCP to port 3333 allowed",
+    "raw": {
+      "action": "allow"
+    }
+  }
+]

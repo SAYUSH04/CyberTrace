@@ -1,0 +1,12 @@
+{
+  "note": "Malware hosting.",
+  "ips": {
+    "203.0.113.150": {
+      "abuse_confidence_score": 64,
+      "total_reports": 23,
+      "country": "Unknown (documentation range)",
+      "usage_type": "Malware hosting"
+    }
+  },
+  "force_error": {}
+}

@@ -1,0 +1,12 @@
+{
+  "note": "203.0.113.81 unknown; 198.51.100.90 is a known pool.",
+  "ips": {
+    "198.51.100.90": {
+      "abuse_confidence_score": 76,
+      "total_reports": 58,
+      "country": "Unknown (documentation range)",
+      "usage_type": "Mining pool"
+    }
+  },
+  "force_error": {}
+}

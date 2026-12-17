@@ -14,6 +14,9 @@ DESCRIPTIONS = {
     ActionType.BLOCK_IP: "Added firewall rule CT-BLOCK-{t} denying all traffic from {t} (simulated)",
     ActionType.DISABLE_ACCOUNT: "Disabled account {t} and ended its sessions (simulated)",
     ActionType.ISOLATE_HOST: "Isolated host {t} from the network except the security tools (simulated)",
+    ActionType.KILL_PROCESS: "Killed every running {t} process on the host (simulated)",
+    ActionType.QUARANTINE_FILE: "Moved {t} to quarantine and recorded its hash (simulated)",
+    ActionType.RESET_PASSWORD: "Set a new random password for {t}, forced a change at next login and ended its sessions (simulated)",
     ActionType.ESCALATE_TO_ANALYST: "Escalated the case to the analyst queue (simulated)",
     ActionType.NO_ACTION: "No action taken",
 }

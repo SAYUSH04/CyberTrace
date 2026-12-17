@@ -23,6 +23,19 @@ def action(kind: str, target: str | None) -> ProposedAction:
     ("isolate_host", "workstation-01", True),
     ("isolate_host", "dc-01", False),
     ("escalate_to_analyst", None, True),
+    # Day 15
+    ("kill_process", "xmrig", True),
+    ("kill_process", "lsass.exe", False),  # critical
+    ("kill_process", "sshd", False),
+    ("kill_process", "rm -rf /", False),  # not a plain name
+    ("quarantine_file", "/tmp/.x/miner", True),
+    ("quarantine_file", "C:\\Users\\user02\\Downloads\\invoice.pdf.exe", True),
+    ("quarantine_file", "/etc/passwd", False),  # system folder
+    ("quarantine_file", "C:\\Windows\\System32\\cmd.exe", False),
+    ("quarantine_file", "/tmp/../etc/shadow", False),
+    ("quarantine_file", "invoice.exe", False),  # not a full path
+    ("reset_password", "user03", True),
+    ("reset_password", "root", False),
 ])
 def test_policy(kind, target, allowed):
     assert check_policy(action(kind, target)).allowed is allowed
@@ -55,3 +68,21 @@ def test_disable_account_not_effective_if_user_logs_in():
 
 def test_escalation_has_nothing_to_verify():
     assert verify_action(action("escalate_to_analyst", None), []).outcome == CheckOutcome.NOT_APPLICABLE
+
+
+def _ev(i: int, **kw) -> NormalisedEvent:
+    return NormalisedEvent(event_id=f"E{i}", timestamp=datetime(2026, 12, 1, tzinfo=UTC), source="t", **kw)
+
+
+@pytest.mark.parametrize(("kind", "target", "later", "outcome"), [
+    ("kill_process", "xmrig", [_ev(1, event_type="process_terminated", process="xmrig")], CheckOutcome.EFFECTIVE),
+    ("kill_process", "xmrig", [_ev(1, event_type="process_start", process="xmrig")], CheckOutcome.NOT_EFFECTIVE),
+    ("kill_process", "xmrig", [], CheckOutcome.INCONCLUSIVE),
+    ("quarantine_file", "/tmp/x", [_ev(1, event_type="file_quarantined", file_path="/tmp/x")], CheckOutcome.EFFECTIVE),
+    ("quarantine_file", "/tmp/x", [_ev(1, event_type="file_executed", file_path="/tmp/x")], CheckOutcome.NOT_EFFECTIVE),
+    ("reset_password", "u", [_ev(1, event_type="failed_login", principal="u", outcome="failure")], CheckOutcome.EFFECTIVE),
+    ("reset_password", "u", [_ev(1, event_type="successful_login", principal="u", outcome="success",
+                                 raw={"old_password": True})], CheckOutcome.NOT_EFFECTIVE),
+])
+def test_day15_simulated_checks(kind, target, later, outcome):
+    assert verify_action(action(kind, target), later).outcome == outcome

@@ -1,0 +1,33 @@
+{
+  "scenario": "K - phished password used",
+  "note": "Day 15: reset_password.",
+  "must_cite_event_ids": [
+    "E803",
+    "E804"
+  ],
+  "acceptable_severity": [
+    "high",
+    "critical"
+  ],
+  "compromise_claim_type": "inference",
+  "acceptable_actions": [
+    {
+      "action_type": "reset_password",
+      "target": "user03"
+    },
+    {
+      "action_type": "disable_account",
+      "target": "user03"
+    },
+    {
+      "action_type": "block_ip",
+      "target": "203.0.113.60"
+    }
+  ],
+  "review": {
+    "decision": "approve",
+    "reason": "Password typed into a phishing page then used from a new IP"
+  },
+  "final_status": "CLOSED",
+  "final_check_outcome": "effective"
+}

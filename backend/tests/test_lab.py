@@ -4,6 +4,7 @@ FakeLab answers the same `docker exec` commands the real lab does, starting from
 auth.log files recorded from the real lab (tests/data/lab_auth_*.log).
 """
 
+import json
 import re
 from datetime import UTC, datetime
 from pathlib import Path
@@ -18,7 +19,7 @@ from app.lab.analyst import lab_report
 from app.lab.authlog import parse_auth_log
 from app.lab.detect import detect_brute_force
 from app.llm import FakeLLM
-from app.schemas import AgentResult, AlertIn, CheckOutcome, ProposedAction
+from app.schemas import ActionResult, AgentResult, AlertIn, CheckOutcome, ProposedAction
 
 from .conftest import REVIEWER
 
@@ -31,8 +32,13 @@ ATTACKER = settings.lab_attacker_ip
 class FakeLab:
     """Just enough of the lab server: auth.log, iptables DROP rules, account locks, the attacker's probe."""
 
-    def __init__(self, log: str, found_password: bool = False):
+    def __init__(self, log: str, found_password: bool = False, sensor: str = "",
+                 running: dict[str, str] | None = None, files: dict[str, str] | None = None):
         self.log = log
+        self.sensor = sensor
+        self.running = dict(running or {})  # process name -> exe path
+        self.files = dict(files or {})  # path -> sha256
+        self.must_change: set[str] = set()
         self.chains: dict[str, list[str]] = {}
         self.jumps: list[str] = []
         self.locked: set[str] = set()
@@ -54,13 +60,56 @@ class FakeLab:
         match cmd:
             case ["cat", "/var/log/auth.log"]:
                 return self.ok(self.log)
+            case ["cat", "/var/log/lab-sensor.log"]:
+                return self.ok(self.sensor)
+            case ["pgrep", "-x", name]:
+                return self.ok("4242\n") if name in self.running else self.fail()
+            case ["pgrep", "-f", path]:
+                return self.ok("4242\n") if path in self.running.values() else self.fail()
+            case ["pkill", "-KILL", "-x", name]:
+                if name not in self.running:
+                    return self.fail()
+                exe = self.running.pop(name)
+                self.sensor += json.dumps({"ts": datetime.now(UTC).isoformat(), "host": settings.lab_host,
+                                           "type": "process_terminated", "pid": 4242, "user": "alice",
+                                           "name": name, "exe": exe}) + "\n"
+                return self.ok()
+            case ["sha256sum", path]:
+                return self.ok(f"{self.files[path]}  {path}") if path in self.files else self.fail("No such file")
+            case ["test", "-e", path]:
+                return self.ok() if path in self.files else self.fail()
+            case ["mkdir", "-p", _] | ["chmod", _, _]:
+                return self.ok()
+            case ["mv", src, dest]:
+                self.files[dest] = self.files.pop(src)
+                return self.ok()
+            case ["ls", "/var/quarantine"]:
+                q = [p.rsplit("/", 1)[1] for p in self.files if p.startswith("/var/quarantine/")]
+                return self.ok("\n".join(q)) if q else self.fail()
+            case ["rm", "-rf", *paths]:
+                self.files = {p: h for p, h in self.files.items() if not p.startswith(tuple(paths))}
+                return self.ok()
+            case ["sh", "-c", script, "reset", user, _password] if "chpasswd" in script:
+                self.must_change.add(user)  # the password changed
+                return self.ok()
+            case ["chage", "-d", "0", user]:
+                return self.ok()
+            case ["chage", "-l", user]:
+                return self.ok("Last password change : password must be changed" if user in self.must_change
+                               else "Last password change : Dec 16, 2026")
+            case ["sh", "-c", script] if "chpasswd" in script:
+                self.must_change.clear()
+                return self.ok()
+            case ["sh", "-c", ": > /var/log/auth.log; : > /var/log/lab-sensor.log"]:
+                self.log = self.sensor = ""
+                return self.ok()
             case ["/lab/probe.sh"]:
                 if any(ATTACKER in r for r in self.chains.get("CT-BLOCK", [])) and "CT-BLOCK" in self.jumps:
                     self.dropped += 2
                     return self.ok("PORT_BLOCKED\n")
                 if not self.found_password:
                     return self.ok("PORT_OPEN\n")
-                if "alice" in self.locked:
+                if "alice" in self.locked or "alice" in self.must_change:
                     self._line(f"Failed password for alice from {ATTACKER} port 50000 ssh2")
                     return self.ok("PORT_OPEN\nLOGIN_FAILED\n")
                 self._line(f"Accepted password for alice from {ATTACKER} port 50000 ssh2")
@@ -109,9 +158,6 @@ class FakeLab:
                 return self.fail()
             case ["passwd", "-S", user]:
                 return self.ok(f"{user} {'L' if user in self.locked else 'P'} 2026-12-16 0 99999 7 -1")
-            case ["sh", "-c", ": > /var/log/auth.log"]:
-                self.log = ""
-                return self.ok()
             case ["rm", "-f", "/tmp/found_password"]:
                 self.found_password = False
                 return self.ok()
@@ -135,6 +181,12 @@ def lab_llm(case):
 def action(kind: str, target: str | None) -> ProposedAction:
     return ProposedAction(action_type=kind, target=target, reason="r", expected_benefit="b",
                           possible_impact="i", reversible=True)
+
+
+def done(a: ProposedAction, detail: str = "done") -> ActionResult:
+    """An action result as if the action had just run (to test a check on its own)."""
+    return ActionResult(action_type=a.action_type, target=a.target, status="succeeded", simulated=False,
+                        detail=detail, executed_at=datetime.now(UTC))
 
 
 # ---------- parsing and detection ----------
@@ -200,7 +252,7 @@ def test_block_ip_adds_a_drop_rule_and_the_check_sees_dropped_packets(lab):
     result = execute_lab(action("block_ip", ATTACKER))
     assert result.status.value == "succeeded" and result.simulated is False
     assert "CT-BLOCK" in fake.jumps and fake.chains["CT-BLOCK"] == [f"-s {ATTACKER}"]
-    check = verify_lab(action("block_ip", ATTACKER), result.executed_at)
+    check = verify_lab(action("block_ip", ATTACKER), result)
     assert check.outcome == CheckOutcome.EFFECTIVE, check.explanation
     assert [e.source for e in check.evidence_events] == ["lab_system_state", "lab_firewall", "lab_probe"]
     assert lab_state()["blocked_ips"] == [ATTACKER]
@@ -208,7 +260,7 @@ def test_block_ip_adds_a_drop_rule_and_the_check_sees_dropped_packets(lab):
 
 def test_block_check_is_not_effective_when_the_rule_is_missing(lab):
     lab(GUESSING)
-    check = verify_lab(action("block_ip", ATTACKER), datetime.now(UTC))
+    check = verify_lab(action("block_ip", ATTACKER), done(action("block_ip", ATTACKER)))
     assert check.outcome == CheckOutcome.NOT_EFFECTIVE
 
 
@@ -216,14 +268,14 @@ def test_disable_account_locks_and_the_check_sees_the_refused_retry(lab):
     fake = lab(SUCCESS, found_password=True)
     result = execute_lab(action("disable_account", "alice"))
     assert result.status.value == "succeeded" and "alice" in fake.locked
-    check = verify_lab(action("disable_account", "alice"), result.executed_at)
+    check = verify_lab(action("disable_account", "alice"), result)
     assert check.outcome == CheckOutcome.EFFECTIVE, check.explanation
     assert check.evidence_events[-1].event_type == "failed_login"
 
 
 def test_disable_check_is_not_effective_if_the_account_still_logs_in(lab):
     lab(SUCCESS, found_password=True)
-    check = verify_lab(action("disable_account", "alice"), datetime.now(UTC))
+    check = verify_lab(action("disable_account", "alice"), done(action("disable_account", "alice")))
     assert check.outcome == CheckOutcome.NOT_EFFECTIVE
 
 
@@ -241,7 +293,7 @@ def test_reset_undoes_everything(lab):
     execute_lab(action("block_ip", ATTACKER))
     execute_lab(action("disable_account", "alice"))
     reset_lab()
-    assert lab_state() == {"blocked_ips": [], "locked_accounts": [], "isolated": False}
+    assert lab_state() == {"blocked_ips": [], "locked_accounts": [], "isolated": False, "quarantined_files": []}
     assert fake.log == "" and fake.found_password is False
 
 

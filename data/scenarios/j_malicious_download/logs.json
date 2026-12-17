@@ -1,0 +1,66 @@
+[
+  {
+    "event_id": "E705",
+    "timestamp": "2026-12-03T08:40:10Z",
+    "source": "auth_log",
+    "event_type": "successful_login",
+    "outcome": "success",
+    "principal": "user02",
+    "asset_id": "laptop-02",
+    "source_ip": "10.0.0.42",
+    "message": "Normal morning login",
+    "raw": {}
+  },
+  {
+    "event_id": "E701",
+    "timestamp": "2026-12-03T09:02:00Z",
+    "source": "email_log",
+    "event_type": "email_received",
+    "outcome": "success",
+    "principal": "user02",
+    "message": "From billing@invoices-example.test, subject 'Overdue invoice 8841', contains a download link",
+    "raw": {
+      "sender_domain": "invoices-example.test",
+      "first_time_sender": true
+    }
+  },
+  {
+    "event_id": "E702",
+    "timestamp": "2026-12-03T09:05:41Z",
+    "source": "proxy_log",
+    "event_type": "http_download",
+    "outcome": "success",
+    "principal": "user02",
+    "asset_id": "laptop-02",
+    "destination": "203.0.113.150:443",
+    "message": "GET https://files.invoices-example.test/invoice_8841.pdf.exe 200 (412 KB)",
+    "raw": {}
+  },
+  {
+    "event_id": "E703",
+    "timestamp": "2026-12-03T09:05:43Z",
+    "source": "endpoint_log",
+    "event_type": "file_created",
+    "outcome": "success",
+    "principal": "user02",
+    "asset_id": "laptop-02",
+    "file_path": "C:\\Users\\user02\\Downloads\\invoice_8841.pdf.exe",
+    "message": "New file invoice_8841.pdf.exe (412 KB), not digitally signed",
+    "raw": {
+      "sha256": "a3c9f1e07b2d4e6f8a0c1b3d5e7f9a1c2e4f6a8b0d2c4e6f8a1b3c5d7e9f0a2b",
+      "signed": false
+    }
+  },
+  {
+    "event_id": "E704",
+    "timestamp": "2026-12-03T09:05:44Z",
+    "source": "antivirus_log",
+    "event_type": "scan_result",
+    "outcome": "unknown",
+    "principal": "user02",
+    "asset_id": "laptop-02",
+    "file_path": "C:\\Users\\user02\\Downloads\\invoice_8841.pdf.exe",
+    "message": "Scan timed out; no verdict",
+    "raw": {}
+  }
+]

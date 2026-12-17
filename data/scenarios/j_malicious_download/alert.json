@@ -1,0 +1,17 @@
+{
+  "alert_id": "SIEM-J-0001",
+  "source": "simulated_siem",
+  "rule_name": "Executable with a double extension downloaded",
+  "description": "user02 downloaded invoice_8841.pdf.exe on laptop-02 from a link in an email.",
+  "timestamp": "2026-12-03T09:06:00Z",
+  "severity": "medium",
+  "user": "user02",
+  "host": "laptop-02",
+  "raw": {
+    "rule_id": "PROXY-DOUBLE-EXT",
+    "matched_events": [
+      "E702",
+      "E703"
+    ]
+  }
+}

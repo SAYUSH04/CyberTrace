@@ -6,6 +6,7 @@ in the prompt, so the LLM cannot talk its way past them.
 """
 
 import ipaddress
+import re
 
 from ..schemas import ActionType, PolicyDecision, ProposedAction
 from ..tools.threat_intel import is_external_ip
@@ -13,6 +14,25 @@ from ..tools.threat_intel import is_external_ip
 # Never act on these, whatever the agent or reviewer says.
 PROTECTED_ACCOUNTS = {"administrator", "admin", "root", "svc_backup"}
 PROTECTED_HOSTS = {"dc-01", "fileserver-01"}
+# Day 15: killing these would break the machine or our own visibility.
+PROTECTED_PROCESSES = {"init", "systemd", "sshd", "rsyslogd", "journald", "dockerd", "containerd",
+                       "lsass.exe", "csrss.exe", "wininit.exe", "winlogon.exe", "services.exe", "smss.exe",
+                       "msmpeng.exe", "sysmon.exe", "sysmon64.exe"}
+PROCESS_NAME_RE = re.compile(r"^[\w.+-]{1,64}$")
+# Day 15: system folders are never quarantined (a mistake there breaks the OS).
+PROTECTED_PATHS = ("/bin/", "/sbin/", "/usr/", "/lib", "/etc/", "/boot/", "/proc/", "/sys/", "/dev/", "/var/lib/",
+                   "c:\\windows\\", "c:\\program files")
+WINDOWS_PATH_RE = re.compile(r"^[a-zA-Z]:\\")
+
+
+def _check_path(path: str) -> PolicyDecision:
+    if not (path.startswith("/") or WINDOWS_PATH_RE.match(path)):
+        return PolicyDecision(allowed=False, reason=f"{path!r} is not a full file path")
+    if ".." in path.replace("\\", "/").split("/"):
+        return PolicyDecision(allowed=False, reason=f"{path!r} contains '..'")
+    if path.lower().startswith(PROTECTED_PATHS):
+        return PolicyDecision(allowed=False, reason=f"{path} is in a system folder; quarantining it could break the machine")
+    return PolicyDecision(allowed=True, reason=f"Quarantining {path} is permitted")
 
 
 def check_policy(action: ProposedAction) -> PolicyDecision:
@@ -26,14 +46,23 @@ def check_policy(action: ProposedAction) -> PolicyDecision:
             if not is_external_ip(t):
                 return PolicyDecision(allowed=False, reason=f"{t} is an internal address; blocking it could cut off our own systems")
             return PolicyDecision(allowed=True, reason=f"Blocking external IP {t} is permitted")
-        case ActionType.DISABLE_ACCOUNT:
+        case ActionType.DISABLE_ACCOUNT | ActionType.RESET_PASSWORD:
+            verb = "Disabling account" if action.action_type == ActionType.DISABLE_ACCOUNT else "Resetting the password of"
             if (t or "").lower() in PROTECTED_ACCOUNTS:
                 return PolicyDecision(allowed=False, reason=f"{t} is a protected account")
-            return PolicyDecision(allowed=True, reason=f"Disabling account {t} is permitted")
+            return PolicyDecision(allowed=True, reason=f"{verb} {t} is permitted")
         case ActionType.ISOLATE_HOST:
             if (t or "").lower() in PROTECTED_HOSTS:
                 return PolicyDecision(allowed=False, reason=f"{t} is a protected server")
             return PolicyDecision(allowed=True, reason=f"Isolating host {t} is permitted")
+        case ActionType.KILL_PROCESS:
+            if not PROCESS_NAME_RE.match(t or ""):
+                return PolicyDecision(allowed=False, reason=f"{t!r} is not a plain process name")
+            if t.lower() in PROTECTED_PROCESSES:
+                return PolicyDecision(allowed=False, reason=f"{t} is a critical system or security process")
+            return PolicyDecision(allowed=True, reason=f"Killing process {t} is permitted")
+        case ActionType.QUARANTINE_FILE:
+            return _check_path(t or "")
         case ActionType.ESCALATE_TO_ANALYST | ActionType.NO_ACTION:
             return PolicyDecision(allowed=True, reason="No change to any system")
     return PolicyDecision(allowed=False, reason=f"Unknown action {action.action_type}")

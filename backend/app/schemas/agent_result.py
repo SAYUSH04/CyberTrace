@@ -49,6 +49,10 @@ class ActionType(str, Enum):
     BLOCK_IP = "block_ip"
     DISABLE_ACCOUNT = "disable_account"
     ISOLATE_HOST = "isolate_host"
+    # Day 15
+    KILL_PROCESS = "kill_process"  # target: process name, e.g. xmrig
+    QUARANTINE_FILE = "quarantine_file"  # target: full file path
+    RESET_PASSWORD = "reset_password"  # target: user; sets a random password and forces a change
     ESCALATE_TO_ANALYST = "escalate_to_analyst"
     NO_ACTION = "no_action"
 
@@ -58,7 +62,7 @@ ACTIONS_WITHOUT_TARGET = {ActionType.ESCALATE_TO_ANALYST, ActionType.NO_ACTION}
 
 class ProposedAction(StrictModel):
     action_type: ActionType
-    target: str | None = Field(default=None, description="IP, account or host the action applies to")
+    target: str | None = Field(default=None, description="IP, account, host, process name or file path the action applies to")
     reason: str = Field(min_length=1)
     expected_benefit: str = Field(min_length=1)
     possible_impact: str = Field(min_length=1, description="What could go wrong for normal operations")

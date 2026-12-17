@@ -14,7 +14,10 @@ SCENARIO = "a_suspicious_login"
 def scenario_input(name: str = SCENARIO) -> AgentInput:
     alert = load_scenario(name).alert
     events = search_scenario_logs(name, SearchQuery.for_alert(alert)).events
-    ips = [alert.source_ip] + [e.destination.rsplit(":", 1)[0] for e in events if e.destination]
+    # same order as the pipeline's _external_ips, so T1, T2... match a real run
+    ips = [alert.source_ip] + [e.source_ip for e in events]
+    ips += [e.destination.rsplit(":", 1)[0] for e in events if e.destination]
+    ips = [ip for ip in ips if ip]
     return AgentInput(alert=alert, events=events, threat_intel=lookup_ips(ips, name))
 
 

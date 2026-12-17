@@ -1,0 +1,125 @@
+{
+  "alert_category": "Unwanted program (likely cryptocurrency miner)",
+  "severity": "high",
+  "confidence": "medium",
+  "confidence_reason": "The file appeared right after an upload, runs from a hidden temp folder, uses almost all CPU and connects to a host with a mining-pool reputation. Not high because nothing shows what the program computes; a hash lookup or the pool's answer would raise it.",
+  "summary": "Two seconds after a 5.2 MB upload to /upload.php from 203.0.113.81, the executable /tmp/.x/xmrig appeared on web-01 and started as www-data. It used about 395% CPU and connected to 198.51.100.90 on port 3333, which the reputation service lists as a mining pool. This fits a miner placed through the upload page, but that is an inference.",
+  "affected_entities": {
+    "users": [
+      "www-data"
+    ],
+    "hosts": [
+      "web-01"
+    ],
+    "ips": [
+      "203.0.113.81",
+      "198.51.100.90"
+    ],
+    "domains": [],
+    "processes": [
+      "xmrig"
+    ]
+  },
+  "timeline": [
+    {
+      "timestamp": "2026-12-03T10:14:03Z",
+      "event_id": "E602",
+      "description": "Upload to /upload.php from 203.0.113.81"
+    },
+    {
+      "timestamp": "2026-12-03T10:14:05Z",
+      "event_id": "E603",
+      "description": "/tmp/.x/xmrig created"
+    },
+    {
+      "timestamp": "2026-12-03T10:14:09Z",
+      "event_id": "E604",
+      "description": "xmrig started as www-data"
+    },
+    {
+      "timestamp": "2026-12-03T10:15:00Z",
+      "event_id": "E605",
+      "description": "xmrig at 395% CPU"
+    },
+    {
+      "timestamp": "2026-12-03T10:15:12Z",
+      "event_id": "E606",
+      "description": "Outbound connection to 198.51.100.90:3333"
+    }
+  ],
+  "claims": [
+    {
+      "claim_id": "C1",
+      "statement": "The executable /tmp/.x/xmrig was created by www-data on web-01 two seconds after an upload request from 203.0.113.81.",
+      "claim_type": "observation",
+      "evidence_event_ids": [
+        "E602",
+        "E603"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C2",
+      "statement": "xmrig started from /tmp/.x/xmrig as www-data and then used about 395% CPU.",
+      "claim_type": "observation",
+      "evidence_event_ids": [
+        "E604",
+        "E605"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C3",
+      "statement": "web-01 opened an outbound connection to 198.51.100.90 on port 3333.",
+      "claim_type": "observation",
+      "evidence_event_ids": [
+        "E606"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C4",
+      "statement": "The reputation service gives 198.51.100.90 an abuse score of 76 and calls it a mining pool.",
+      "claim_type": "observation",
+      "evidence_event_ids": [
+        "T2"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C5",
+      "statement": "The upload page was probably used to place a cryptocurrency miner on web-01.",
+      "claim_type": "inference",
+      "evidence_event_ids": [
+        "E602",
+        "E603",
+        "E604",
+        "E606",
+        "T2"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C6",
+      "statement": "Kill xmrig now to stop the mining, then quarantine /tmp/.x/xmrig and fix the upload page.",
+      "claim_type": "recommendation",
+      "evidence_event_ids": [
+        "E604"
+      ],
+      "contradicting_event_ids": []
+    }
+  ],
+  "unknowns": [
+    "How /upload.php allowed an executable to be saved and run",
+    "Whether other files were uploaded or other programs started",
+    "Reputation of 203.0.113.81: the lookup T1 found no record, which does not mean it is safe"
+  ],
+  "proposed_action": {
+    "action_type": "kill_process",
+    "target": "xmrig",
+    "reason": "xmrig is running from a hidden temp folder, using almost all CPU and talking to a mining pool.",
+    "expected_benefit": "Stops the CPU use and the connection to the pool at once.",
+    "possible_impact": "None expected for the web site; if xmrig were a legitimate tool its work would be lost. The file stays on disk until quarantined.",
+    "reversible": false
+  }
+}

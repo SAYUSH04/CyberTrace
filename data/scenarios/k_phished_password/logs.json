@@ -1,0 +1,66 @@
+[
+  {
+    "event_id": "E801",
+    "timestamp": "2026-12-04T08:10:00Z",
+    "source": "authentication_log",
+    "event_type": "successful_login",
+    "outcome": "success",
+    "principal": "user03",
+    "asset_id": "vpn-gw-01",
+    "source_ip": "10.0.0.33",
+    "message": "VPN login from the office network",
+    "raw": {}
+  },
+  {
+    "event_id": "E802",
+    "timestamp": "2026-12-04T08:31:12Z",
+    "source": "email_log",
+    "event_type": "email_link_clicked",
+    "outcome": "success",
+    "principal": "user03",
+    "asset_id": "laptop-03",
+    "message": "Clicked a link in 'Password expiry notice' to login-portal-example.test",
+    "raw": {}
+  },
+  {
+    "event_id": "E803",
+    "timestamp": "2026-12-04T08:32:40Z",
+    "source": "proxy_log",
+    "event_type": "form_submitted",
+    "outcome": "success",
+    "principal": "user03",
+    "asset_id": "laptop-03",
+    "destination": "203.0.113.61:443",
+    "message": "POST to a login form on login-portal-example.test",
+    "raw": {}
+  },
+  {
+    "event_id": "E804",
+    "timestamp": "2026-12-04T09:47:05Z",
+    "source": "authentication_log",
+    "event_type": "successful_login",
+    "outcome": "success",
+    "principal": "user03",
+    "asset_id": "vpn-gw-01",
+    "source_ip": "203.0.113.60",
+    "message": "VPN login with the correct password",
+    "raw": {
+      "mfa": "not enrolled"
+    }
+  },
+  {
+    "event_id": "E806",
+    "timestamp": "2026-12-04T09:52:00Z",
+    "source": "file_server_log",
+    "event_type": "file_access",
+    "outcome": "success",
+    "principal": "user03",
+    "asset_id": "fileserver-02",
+    "source_ip": "203.0.113.60",
+    "message": "Read 40 files in the finance share",
+    "raw": {
+      "share": "finance",
+      "files": 40
+    }
+  }
+]
