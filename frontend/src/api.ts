@@ -1,5 +1,5 @@
 // All calls to the backend. Paths start with /api; Vite forwards them in development.
-import type { AuditEntry, Case, CaseSummary, DecisionIn, LabDetectResult, LabStatus, NormalisedEvent } from './types'
+import type { AuditEntry, Case, CaseSummary, DecisionIn, LabDetectResult, LabStatus, NormalisedEvent, WazuhStatus, WazuhSyncResult } from './types'
 
 export class ApiError extends Error {
   status: number
@@ -36,6 +36,8 @@ export const api = {
   submitScenario: (name: string) => request<Case>(`/api/scenarios/${name}/submit`, { method: 'POST' }),
   labStatus: () => request<LabStatus>('/api/lab/status'),
   labDetect: () => request<LabDetectResult>('/api/lab/detect', { method: 'POST' }),
+  wazuhStatus: () => request<WazuhStatus>('/api/wazuh/status'),
+  wazuhSync: () => request<WazuhSyncResult>('/api/wazuh/sync', { method: 'POST' }),
   analyse: (id: string) => request<Case>(`/api/cases/${id}/analyse`, { method: 'POST' }),
   decide: (id: string, body: DecisionIn, username: string, password: string) =>
     request<Case>(`/api/cases/${id}/decision`, {

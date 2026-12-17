@@ -17,7 +17,7 @@ def _gemini() -> LLMClient:
 def default_llm_for_case(case: Case) -> LLMClient:
     """gemini: the real model. fake: the scenario's fake_agent_output.json, every time it is asked."""
     if settings.llm_provider == "fake":
-        if case.log_source == LAB_SOURCE:  # lab logs are new every time: build the answer from the evidence
+        if case.log_source in (LAB_SOURCE, "wazuh"):  # lab logs are new every time: build the answer from the evidence
             return FakeLLM(lambda system, prompt: lab_report(prompt))
         path = settings.scenarios_dir / case.log_source / "fake_agent_output.json"
         if not path.exists():

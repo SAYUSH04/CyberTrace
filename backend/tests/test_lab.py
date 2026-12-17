@@ -100,6 +100,8 @@ class FakeLab:
             case ["sh", "-c", script] if "chpasswd" in script:
                 self.must_change.clear()
                 return self.ok()
+            case ["sh", "-c", ": > /var/ossec/logs/alerts/alerts.json"]:
+                raise docker.LabUnavailable("lab container ct-lab-wazuh is not running")  # Wazuh is optional
             case ["sh", "-c", ": > /var/log/auth.log; : > /var/log/lab-sensor.log"]:
                 self.log = self.sensor = ""
                 return self.ok()

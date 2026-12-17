@@ -51,6 +51,12 @@ class Settings(BaseSettings):
     abuseipdb_timeout_seconds: float = 10.0
     abuseipdb_cache_seconds: int = 3600  # the free plan allows 1000 checks a day: do not ask twice in an hour
 
+    # Day 17: Wazuh SIEM. By default the lab's Wazuh container is read with docker exec;
+    # set WAZUH_ALERTS_FILE to read an alerts.json file instead (a Wazuh installed elsewhere).
+    wazuh_container: str = "ct-lab-wazuh"
+    wazuh_alerts_file: str = ""
+    wazuh_min_level: int = 10  # Wazuh alerts at or above this level open a case
+
     # MVP only: one reviewer account. Replaced by real users and roles later.
     reviewer_username: str = "reviewer"
     reviewer_password: str = "change-me"
