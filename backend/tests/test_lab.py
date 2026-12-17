@@ -133,6 +133,12 @@ class FakeLab:
                 return self.fail()
             case ["iptables", "-C", chain, "-s", ip, "-j", "DROP"]:
                 return self.ok() if f"-s {ip}" in self.chains.get(chain, []) else self.fail()
+            case ["iptables", "-D", chain, "-s", ip, "-j", "DROP"]:  # Day 19: undo a block
+                rules = self.chains.get(chain, [])
+                if f"-s {ip}" in rules:
+                    rules.remove(f"-s {ip}")
+                    return self.ok()
+                return self.fail("Bad rule")
             case ["iptables", "-A", chain, *rule]:
                 self.chains.setdefault(chain, []).append(" ".join(rule[:2]) if rule[0] == "-s" else " ".join(rule))
                 return self.ok()

@@ -30,6 +30,21 @@ class ActionResult(StrictModel):
     commands: list[str] = Field(default_factory=list, description="Lab only: each command run and its output")
 
 
+# Day 19: actions a reviewer can undo (e.g. after a false positive). Killing a process or setting a
+# new password cannot be undone: the process is gone and the old password is not kept.
+REVERSIBLE_ACTIONS = {ActionType.BLOCK_IP, ActionType.DISABLE_ACCOUNT, ActionType.ISOLATE_HOST,
+                      ActionType.QUARANTINE_FILE}
+
+
+class Rollback(StrictModel):
+    """Day 19: a reviewer undid the case's action."""
+
+    reviewer: str
+    reason: str
+    result: ActionResult  # what the undo ran (lab: each command), and whether it worked
+    rolled_back_at: datetime
+
+
 class CheckOutcome(str, Enum):
     EFFECTIVE = "effective"  # later events show the action working
     NOT_EFFECTIVE = "not_effective"  # the activity continued: escalate
