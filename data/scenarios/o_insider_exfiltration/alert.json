@@ -1,0 +1,17 @@
+{
+  "alert_id": "SIEM-O-0001",
+  "source": "simulated_siem",
+  "rule_name": "Large upload to personal cloud storage with sensitive data",
+  "description": "4.1 GB uploaded from laptop-11 to a personal cloud service; DLP matched client account numbers.",
+  "timestamp": "2026-12-08T19:03:35Z",
+  "severity": "high",
+  "user": "rahul",
+  "host": "laptop-11",
+  "raw": {
+    "rule_id": "DLP-UPLOAD-01",
+    "matched_events": [
+      "E1303",
+      "E1304"
+    ]
+  }
+}

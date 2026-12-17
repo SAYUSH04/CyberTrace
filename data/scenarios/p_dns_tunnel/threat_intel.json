@@ -1,0 +1,12 @@
+{
+  "note": "203.0.113.99 is listed for C2.",
+  "ips": {
+    "203.0.113.99": {
+      "abuse_confidence_score": 88,
+      "total_reports": 63,
+      "country": "Unknown (documentation range)",
+      "usage_type": "Command and control"
+    }
+  },
+  "force_error": {}
+}

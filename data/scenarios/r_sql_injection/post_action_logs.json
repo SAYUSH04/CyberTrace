@@ -1,0 +1,24 @@
+[
+  {
+    "event_id": "E1651",
+    "timestamp": "2026-12-11T11:31:00Z",
+    "source": "firewall_log",
+    "event_type": "inbound_connection",
+    "outcome": "failure",
+    "asset_id": "web-02",
+    "source_ip": "203.0.113.150",
+    "message": "Inbound TCP 443 from 203.0.113.150 denied (CT-BLOCK)",
+    "raw": {}
+  },
+  {
+    "event_id": "E1652",
+    "timestamp": "2026-12-11T11:31:30Z",
+    "source": "firewall_log",
+    "event_type": "inbound_connection",
+    "outcome": "failure",
+    "asset_id": "web-02",
+    "source_ip": "203.0.113.150",
+    "message": "Inbound TCP 443 from 203.0.113.150 denied (CT-BLOCK)",
+    "raw": {}
+  }
+]

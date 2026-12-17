@@ -1,0 +1,62 @@
+[
+  {
+    "event_id": "E1301",
+    "timestamp": "2026-12-08T09:30:00Z",
+    "source": "hr_system",
+    "event_type": "hr_notice",
+    "outcome": "success",
+    "principal": "rahul",
+    "message": "rahul submitted his resignation today; last day 2026-12-19",
+    "raw": {}
+  },
+  {
+    "event_id": "E1302",
+    "timestamp": "2026-12-08T18:40:12Z",
+    "source": "file_server_log",
+    "event_type": "file_access",
+    "outcome": "success",
+    "principal": "rahul",
+    "asset_id": "laptop-11",
+    "raw": {
+      "files": 2300,
+      "share": "finance"
+    },
+    "message": "rahul read 2,300 files from the finance share on fileserver-01 in 20 minutes"
+  },
+  {
+    "event_id": "E1303",
+    "timestamp": "2026-12-08T19:02:45Z",
+    "source": "proxy_log",
+    "event_type": "file_upload",
+    "outcome": "success",
+    "principal": "rahul",
+    "asset_id": "laptop-11",
+    "destination": "drive.example.com:443",
+    "raw": {
+      "bytes": 4100000000
+    },
+    "message": "Upload: 4.1 GB sent to drive.example.com (personal cloud storage)"
+  },
+  {
+    "event_id": "E1304",
+    "timestamp": "2026-12-08T19:03:30Z",
+    "source": "dlp_log",
+    "event_type": "dlp_match",
+    "outcome": "unknown",
+    "principal": "rahul",
+    "asset_id": "laptop-11",
+    "message": "DLP: 312 uploaded files matched the 'client account numbers' pattern",
+    "raw": {}
+  },
+  {
+    "event_id": "E1305",
+    "timestamp": "2026-12-08T10:15:00Z",
+    "source": "proxy_log",
+    "event_type": "web_request",
+    "outcome": "success",
+    "principal": "rahul",
+    "asset_id": "laptop-11",
+    "message": "rahul opened the company intranet (routine)",
+    "raw": {}
+  }
+]

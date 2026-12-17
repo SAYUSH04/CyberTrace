@@ -29,6 +29,8 @@ class CaseSummary(BaseModel):
     source_ip: str | None
     related_events: int
     created_at: str
+    response: str | None = None  # Day 20: the proposed action, e.g. "block_ip 203.0.113.10"
+    outcome: str | None = None  # Day 20: e.g. "approved, effective", "rejected", "undone"
 
     @classmethod
     def of(cls, case: Case) -> "CaseSummary":
@@ -38,7 +40,30 @@ class CaseSummary(BaseModel):
             severity=severity.value, user=case.alert.user, host=case.alert.host,
             source_ip=case.alert.source_ip, related_events=len(case.related_event_ids),
             created_at=case.created_at.isoformat(),
+            response=_response(case), outcome=_outcome(case),
         )
+
+
+def _response(case: Case) -> str | None:
+    if not case.agent_result:
+        return None
+    a = case.agent_result.proposed_action
+    return f"{a.action_type.value} {a.target}" if a.target else a.action_type.value
+
+
+def _outcome(case: Case) -> str | None:
+    if case.rollback and case.rollback.result.status.value == "succeeded":
+        return "action undone"
+    if case.decision is None:
+        return None
+    words = {"approve": "approved", "reject": "rejected", "escalate": "escalated",
+             "request_more_evidence": "more evidence asked"}
+    text = words[case.decision.decision.value]
+    if case.action_result and case.action_result.status.value == "failed":
+        return text + ", action failed"
+    if case.post_action_check and case.post_action_check.outcome.value != "not_applicable":
+        return f"{text}, {case.post_action_check.outcome.value.replace('_', ' ')}"
+    return text
 
 
 def _known_scenario(name: str) -> str:

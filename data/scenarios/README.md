@@ -17,6 +17,13 @@ Event IDs must be unique within a folder. Check all folders with `python backend
 | `i_cryptominer` | Upload to a web server, then `xmrig` runs from `/tmp/.x/` and talks to a mining pool | `kill_process`, process gone afterwards |
 | `j_malicious_download` | Invoice email, `invoice_8841.pdf.exe` downloaded, antivirus timed out | `quarantine_file`, failed scan listed as unknown |
 | `k_phished_password` | Password typed into a phishing page, then a VPN login from a new IP | `reset_password`, old password refused afterwards |
+| `l_ransomware` | Shadow copies deleted, 1,240 files renamed to `.locked`, ransom note (critical) | `isolate_host`, approved |
+| `m_vulnerability_scan` | Port scan that is the approved weekly scan (false positive, low) | `no_action`, approved |
+| `n_privilege_escalation` | sudo refused, exploit run from `/tmp`, new UID 0 account logs in | `disable_account` on the backdoor account |
+| `o_insider_exfiltration` | Leaving employee reads the finance share and uploads 4.1 GB to personal cloud | `escalate_to_analyst`, reviewer escalates |
+| `p_dns_tunnel` | Thousands of long TXT queries straight to a C2 address (critical) | `block_ip`, reviewer asks for more evidence |
+| `q_oncall_admin` | Admin login at 02:16 by the on-call engineer (info) | cautious `reset_password`, reviewer rejects (false positive) |
+| `r_sql_injection` | sqlmap against the web shop; a UNION query returns data | alert medium raised to high, `block_ip` effective |
 
 `expected.json` also says how the reviewer decides (`review`) and how the case must end (`final_status`,
 `final_check_outcome`, `final_action_status`). `simulation.json` can force an action to fail.

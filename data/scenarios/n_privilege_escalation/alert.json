@@ -1,0 +1,18 @@
+{
+  "alert_id": "SIEM-N-0001",
+  "source": "simulated_siem",
+  "rule_name": "New account with root privileges (UID 0)",
+  "description": "A second account with UID 0 (sysadm2) was created on app-02 and used to log in.",
+  "timestamp": "2026-12-07T14:06:10Z",
+  "severity": "high",
+  "user": "sysadm2",
+  "host": "app-02",
+  "source_ip": "10.0.3.44",
+  "raw": {
+    "rule_id": "LNX-UID0-NEW",
+    "matched_events": [
+      "E1205",
+      "E1206"
+    ]
+  }
+}

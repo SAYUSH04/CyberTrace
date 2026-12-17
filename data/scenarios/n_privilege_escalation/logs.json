@@ -1,0 +1,89 @@
+[
+  {
+    "event_id": "E1201",
+    "timestamp": "2026-12-07T14:02:11Z",
+    "source": "auth_log",
+    "event_type": "successful_login",
+    "outcome": "success",
+    "principal": "jdoe",
+    "asset_id": "app-02",
+    "source_ip": "10.0.3.44",
+    "message": "Accepted password for jdoe from 10.0.3.44 port 51022 ssh2",
+    "raw": {}
+  },
+  {
+    "event_id": "E1202",
+    "timestamp": "2026-12-07T14:03:40Z",
+    "source": "auth_log",
+    "event_type": "sudo",
+    "outcome": "failure",
+    "principal": "jdoe",
+    "asset_id": "app-02",
+    "message": "jdoe : user NOT in sudoers ; COMMAND=/bin/bash",
+    "raw": {}
+  },
+  {
+    "event_id": "E1203",
+    "timestamp": "2026-12-07T14:05:02Z",
+    "source": "endpoint_log",
+    "event_type": "file_created",
+    "outcome": "success",
+    "principal": "jdoe",
+    "asset_id": "app-02",
+    "file_path": "/tmp/.p/pwnkit",
+    "message": "New executable /tmp/.p/pwnkit (18 KB) created by jdoe",
+    "raw": {}
+  },
+  {
+    "event_id": "E1204",
+    "timestamp": "2026-12-07T14:05:09Z",
+    "source": "endpoint_log",
+    "event_type": "process_start",
+    "outcome": "success",
+    "principal": "jdoe",
+    "asset_id": "app-02",
+    "process": "pwnkit",
+    "file_path": "/tmp/.p/pwnkit",
+    "raw": {
+      "child_uid": 0
+    },
+    "message": "pwnkit started by jdoe; child process runs as root"
+  },
+  {
+    "event_id": "E1205",
+    "timestamp": "2026-12-07T14:05:31Z",
+    "source": "auth_log",
+    "event_type": "account_created",
+    "outcome": "success",
+    "principal": "root",
+    "asset_id": "app-02",
+    "raw": {
+      "new_user": "sysadm2",
+      "uid": 0
+    },
+    "message": "useradd: new user sysadm2, UID=0, GID=0, home=/var/tmp/.s"
+  },
+  {
+    "event_id": "E1206",
+    "timestamp": "2026-12-07T14:06:02Z",
+    "source": "auth_log",
+    "event_type": "successful_login",
+    "outcome": "success",
+    "principal": "sysadm2",
+    "asset_id": "app-02",
+    "source_ip": "10.0.3.44",
+    "message": "Accepted password for sysadm2 from 10.0.3.44 port 51060 ssh2",
+    "raw": {}
+  },
+  {
+    "event_id": "E1207",
+    "timestamp": "2026-12-07T14:00:00Z",
+    "source": "cron_log",
+    "event_type": "scheduled_task",
+    "outcome": "success",
+    "principal": "root",
+    "asset_id": "app-02",
+    "message": "CRON: nightly logrotate finished",
+    "raw": {}
+  }
+]

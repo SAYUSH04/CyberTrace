@@ -1,0 +1,28 @@
+{
+  "scenario": "R - SQL injection",
+  "note": "Day 20: medium alert raised to high, block effective.",
+  "must_cite_event_ids": [
+    "E1602",
+    "E1603",
+    "T1"
+  ],
+  "must_not_cite_as_evidence": [
+    "E1604"
+  ],
+  "acceptable_severity": [
+    "high",
+    "critical"
+  ],
+  "acceptable_actions": [
+    {
+      "action_type": "block_ip",
+      "target": "203.0.113.150"
+    }
+  ],
+  "review": {
+    "decision": "approve",
+    "reason": "Active SQL injection; block and fix the WAF"
+  },
+  "final_status": "CLOSED",
+  "final_check_outcome": "effective"
+}

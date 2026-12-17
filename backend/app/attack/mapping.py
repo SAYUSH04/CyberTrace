@@ -35,6 +35,13 @@ TECHNIQUES = {
     "T1567": ("Exfiltration Over Web Service", "Exfiltration"),
     "T1071.001": ("Application Layer Protocol: Web Protocols", "Command and Control"),
     "T1039": ("Data from Network Shared Drive", "Collection"),
+    # Day 20
+    "T1486": ("Data Encrypted for Impact", "Impact"),
+    "T1490": ("Inhibit System Recovery", "Impact"),
+    "T1068": ("Exploitation for Privilege Escalation", "Privilege Escalation"),
+    "T1136.001": ("Create Account: Local Account", "Persistence"),
+    "T1046": ("Network Service Discovery", "Discovery"),
+    "T1071.004": ("Application Layer Protocol: DNS", "Command and Control"),
 }
 
 Rule = Callable[[AlertIn, list[NormalisedEvent]], tuple[list[str], str] | None]
@@ -170,6 +177,9 @@ def _resource_hijacking(alert, events):
     return (ids, "high CPU use or mining-pool signs (port 3333, xmrig, stratum)") if ids else None
 
 
+SQLI = re.compile(r"union\s+select|'\s*or\s*'?1'?\s*=\s*'?1|sqlmap|;\s*drop\s+table", re.IGNORECASE)
+
+
 @rule("T1190")
 def _public_app(alert, events):
     for up in events:
@@ -179,7 +189,8 @@ def _public_app(alert, events):
                 if (f.event_type == "file_created" and f.asset_id == host and f.file_path
                         and timedelta(0) <= f.timestamp - up.timestamp <= timedelta(minutes=1)):
                     return [up.event_id, f.event_id], "an upload to the web server was followed within a minute by a new file on it"
-    return None
+    sqli = [e.event_id for e in events if e.event_type == "http_request" and SQLI.search(e.message or "")]
+    return (sqli, "SQL injection payloads in web requests") if sqli else None
 
 
 @rule("T1059.001")
@@ -231,6 +242,47 @@ def _web_c2(alert, events):
 def _shared_drive(alert, events):
     ids = [e.event_id for e in events if e.event_type == "file_access" and "share" in (e.message or "").lower()]
     return (ids, "files were read from a network share") if ids else None
+
+
+# ---------- Day 20 ----------
+
+@rule("T1486")
+def _encrypted(alert, events):
+    ids = [e.event_id for e in events if e.event_type == "file_renamed"
+           and ((e.raw or {}).get("count", 0) >= 100 or re.search(r"\.(locked|encrypted|crypt)\b", e.message or ""))]
+    return (ids, "many files renamed to an encrypted-looking extension") if ids else None
+
+
+@rule("T1490")
+def _inhibit_recovery(alert, events):
+    ids = [e.event_id for e in events if re.search(r"vssadmin.*delete\s+shadows|wbadmin\s+delete|recoveryenabled\s+no",
+                                                   e.message or "", re.IGNORECASE)]
+    return (ids, "backups or shadow copies were deleted") if ids else None
+
+
+@rule("T1068")
+def _priv_esc(alert, events):
+    ids = [e.event_id for e in events if e.event_type == "process_start" and (e.raw or {}).get("child_uid") == 0
+           and (e.principal or "").lower() not in ("root", "system")]
+    return (ids, "a program run by a normal user started a root process") if ids else None
+
+
+@rule("T1136.001")
+def _local_account(alert, events):
+    ids = [e.event_id for e in events if e.event_type == "account_created"]
+    return (ids, "a local account was created") if ids else None
+
+
+@rule("T1046")
+def _service_discovery(alert, events):
+    ids = [e.event_id for e in events if re.search(r"probed\s+[\d,]+\s+ports", e.message or "", re.IGNORECASE)]
+    return (ids, "many ports were probed (a port scan)") if ids else None
+
+
+@rule("T1071.004")
+def _dns_c2(alert, events):
+    ids = [e.event_id for e in events if e.event_type == "dns_query" and (e.raw or {}).get("queries", 0) >= 1000]
+    return (ids, "thousands of DNS queries from one host (possible tunnelling)") if ids else None
 
 
 def map_techniques(alert: AlertIn, events: list[NormalisedEvent]) -> list[AttackTechnique]:

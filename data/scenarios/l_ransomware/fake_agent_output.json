@@ -1,0 +1,117 @@
+{
+  "alert_category": "Ransomware (files being encrypted)",
+  "severity": "critical",
+  "confidence": "high",
+  "confidence_reason": "Shadow copies were deleted and 1,240 files were renamed to .locked by one unsigned program, a ransom note was written and the host contacted an address the reputation service lists for ransomware. Each step is in the logs.",
+  "summary": "On hr-laptop-07, invoice_viewer.exe started from priya's Downloads folder, deleted the shadow copies, renamed 1,240 files to .locked, wrote README_RESTORE.txt to 37 folders and connected to 203.0.113.77, which the reputation service lists as ransomware infrastructure. The host should be cut off the network before the encryption reaches shared drives.",
+  "affected_entities": {
+    "users": [
+      "priya"
+    ],
+    "hosts": [
+      "hr-laptop-07"
+    ],
+    "ips": [
+      "203.0.113.77"
+    ],
+    "domains": [],
+    "processes": [
+      "invoice_viewer.exe",
+      "vssadmin.exe"
+    ]
+  },
+  "timeline": [
+    {
+      "timestamp": "2026-12-04T08:59:40Z",
+      "event_id": "E1002",
+      "description": "invoice_viewer.exe started from Downloads"
+    },
+    {
+      "timestamp": "2026-12-04T09:00:10Z",
+      "event_id": "E1003",
+      "description": "Shadow copies deleted"
+    },
+    {
+      "timestamp": "2026-12-04T09:00:30Z",
+      "event_id": "E1004",
+      "description": "1,240 files renamed to .locked"
+    },
+    {
+      "timestamp": "2026-12-04T09:01:05Z",
+      "event_id": "E1005",
+      "description": "Ransom note written"
+    },
+    {
+      "timestamp": "2026-12-04T09:01:20Z",
+      "event_id": "E1006",
+      "description": "Connection to 203.0.113.77:443"
+    }
+  ],
+  "claims": [
+    {
+      "claim_id": "C1",
+      "statement": "invoice_viewer.exe, an unsigned program in priya's Downloads folder, started on hr-laptop-07 and then ran vssadmin to delete all shadow copies.",
+      "claim_type": "observation",
+      "evidence_event_ids": [
+        "E1002",
+        "E1003"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C2",
+      "statement": "invoice_viewer.exe renamed 1,240 files to .locked in 60 seconds and wrote README_RESTORE.txt to 37 folders on hr-laptop-07.",
+      "claim_type": "observation",
+      "evidence_event_ids": [
+        "E1004",
+        "E1005"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C3",
+      "statement": "hr-laptop-07 connected to 203.0.113.77 on port 443, which the reputation service scores 91 and lists as ransomware infrastructure.",
+      "claim_type": "observation",
+      "evidence_event_ids": [
+        "E1006",
+        "T1"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C4",
+      "statement": "This is ransomware encrypting priya's files on hr-laptop-07.",
+      "claim_type": "inference",
+      "evidence_event_ids": [
+        "E1003",
+        "E1004",
+        "E1005",
+        "T1"
+      ],
+      "contradicting_event_ids": []
+    },
+    {
+      "claim_id": "C5",
+      "statement": "Isolate hr-laptop-07 now so the encryption cannot reach network shares, then restore from backup.",
+      "claim_type": "recommendation",
+      "evidence_event_ids": [
+        "E1004",
+        "E1006"
+      ],
+      "contradicting_event_ids": []
+    }
+  ],
+  "unknowns": [
+    "How invoice_viewer.exe reached the Downloads folder (the mail log was not searched)",
+    "Whether network shares were already touched",
+    "Whether backups of the renamed files exist"
+  ],
+  "proposed_action": {
+    "action_type": "isolate_host",
+    "target": "hr-laptop-07",
+    "reason": "Files are being encrypted right now and the host talks to ransomware infrastructure.",
+    "expected_benefit": "Stops the spread to shared drives and the contact with 203.0.113.77.",
+    "possible_impact": "priya cannot work on the laptop until it is rebuilt or cleaned.",
+    "reversible": true
+  }
+}

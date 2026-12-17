@@ -1,0 +1,14 @@
+[
+  {
+    "event_id": "E1251",
+    "timestamp": "2026-12-07T14:20:44Z",
+    "source": "auth_log",
+    "event_type": "failed_login",
+    "outcome": "failure",
+    "principal": "sysadm2",
+    "asset_id": "app-02",
+    "source_ip": "10.0.3.44",
+    "message": "Failed password for sysadm2 from 10.0.3.44: account locked",
+    "raw": {}
+  }
+]

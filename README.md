@@ -75,7 +75,7 @@ Run these from the `backend` folder:
 
 ```bash
 cd backend
-pytest                              # expected: 274 passed
+pytest                              # expected: 319 passed
 ruff check .                        # expected: All checks passed!
 python scripts/check_scenarios.py   # expected: OK    a_suspicious_login: 12 events, 3 post-action events
 python scripts/check_gemini.py      # expected: OK  model=... and a small JSON answer
@@ -238,6 +238,19 @@ Set `MONITOR_ENABLED=true` in `.env`: the backend then watches the lab and Wazuh
 case for each new attack, analyses it in the background, and the dashboard updates live (no Refresh).
 An attack that grows while its case is open (e.g. the password guess finally works) updates that case
 and re-analyses it. See [docs/LIVE.md](docs/LIVE.md).
+
+## Fill the dashboard with varied cases (Day 20)
+
+With uvicorn stopped, from `backend`:
+
+```bash
+python scripts/fill_dashboard.py --reset          # 17 scenario cases: every severity, status and response
+python scripts/fill_dashboard.py --reset --lab    # ...plus real attacks in the Docker lab (and Wazuh if running)
+```
+
+Scenario cases use the canned answers (no API calls; add `--live` for the LLM in `.env`) and are decided
+the way each scenario's `expected.json` says. The case list shows each case's response and outcome and
+can be filtered by status, severity or text. See [data/scenarios/README.md](data/scenarios/README.md).
 
 ## Undo an action, response times (Day 19)
 

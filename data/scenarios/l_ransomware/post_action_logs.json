@@ -1,0 +1,13 @@
+[
+  {
+    "event_id": "E1051",
+    "timestamp": "2026-12-04T09:12:00Z",
+    "source": "firewall_log",
+    "event_type": "outbound_connection",
+    "outcome": "failure",
+    "asset_id": "hr-laptop-07",
+    "destination": "203.0.113.77:443",
+    "message": "Outbound TCP 443 from hr-laptop-07 dropped: host isolated",
+    "raw": {}
+  }
+]

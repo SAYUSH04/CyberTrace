@@ -95,6 +95,7 @@ export interface CaseSummary {
   case_id: string; status: CaseStatus; rule_name: string; severity: Severity
   user: string | null; host: string | null; source_ip: string | null
   related_events: number; created_at: string
+  response?: string | null; outcome?: string | null
 }
 
 export interface AuditEntry {
