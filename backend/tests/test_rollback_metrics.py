@@ -85,3 +85,12 @@ def test_metrics_count_cases_and_times(make_client, lab):  # noqa: F811
     assert t["analyse"]["n"] == 2 and t["decide"]["n"] == 1
     assert t["detect"]["n"] == 1 and t["contain"]["n"] == 1 and t["contain"]["median"] >= t["detect"]["median"]
     assert m["decisions"]["approve"] == 1 and m["post_action_checks"]["effective"] == 1
+
+
+def test_a_wrong_login_gets_no_browser_popup(client):
+    """No WWW-Authenticate header: the browser must not show its own login box over the dashboard."""
+    case = submit(client)
+    body = {**APPROVE_BLOCK, "decision": "request_more_evidence", "reason": "show more"}
+    for auth in (None, ("reviewer", "wrong")):
+        r = client.post(f"/api/cases/{case['case_id']}/decision", json=body, auth=auth)
+        assert r.status_code == 401 and "www-authenticate" not in {k.lower() for k in r.headers}
