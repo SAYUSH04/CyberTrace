@@ -75,7 +75,7 @@ Run these from the `backend` folder:
 
 ```bash
 cd backend
-pytest                              # expected: 269 passed
+pytest                              # expected: 274 passed
 ruff check .                        # expected: All checks passed!
 python scripts/check_scenarios.py   # expected: OK    a_suspicious_login: 12 events, 3 post-action events
 python scripts/check_gemini.py      # expected: OK  model=... and a small JSON answer
@@ -238,6 +238,15 @@ Set `MONITOR_ENABLED=true` in `.env`: the backend then watches the lab and Wazuh
 case for each new attack, analyses it in the background, and the dashboard updates live (no Refresh).
 An attack that grows while its case is open (e.g. the password guess finally works) updates that case
 and re-analyses it. See [docs/LIVE.md](docs/LIVE.md).
+
+## Undo an action, response times (Day 19)
+
+- A reviewer can **undo** an approved block, account lock, isolation or quarantine (e.g. a false
+  positive): "Undo this action..." on the closed case, with a reason. In the lab the real change is
+  reversed (commands kept in the case and audit log). Killing a process and a password reset cannot
+  be undone and are refused. API: `POST /api/cases/{id}/rollback` (reviewer login).
+- The case list shows **response-time metrics** (median and worst): time to detect, analyse, decide
+  and contain, plus decision counts. API: `GET /api/metrics`.
 
 ## Prepare a demo (Day 7)
 

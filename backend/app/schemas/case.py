@@ -11,7 +11,7 @@ from .attack import AttackTechnique
 from .common import StrictModel
 from .decision import Decision
 from .intel import IntelResult
-from .response import ActionResult, PolicyDecision, PostActionCheck
+from .response import ActionResult, PolicyDecision, PostActionCheck, Rollback
 
 
 class CaseStatus(str, Enum):
@@ -93,6 +93,7 @@ class Case(StrictModel):
     policy: PolicyDecision | None = None
     action_result: ActionResult | None = None
     post_action_check: PostActionCheck | None = None
+    rollback: Rollback | None = Field(default=None, description="Day 19: the action was undone by a reviewer")
     error: str | None = Field(default=None, description="Why the case FAILED, in plain words")
     created_at: datetime
     updated_at: datetime

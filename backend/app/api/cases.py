@@ -9,7 +9,7 @@ from ..config import settings
 from ..db import repository as repo
 from ..ingestion.normalise import NormalisationError
 from ..orchestrator.intake import intake_alert
-from ..orchestrator.pipeline import DecisionRefused, analyse_case, decide_case
+from ..orchestrator.pipeline import DecisionRefused, analyse_case, decide_case, rollback_case
 from ..scenarios import list_scenarios, load_scenario
 from ..schemas import AlertIn, Case, CaseStatus, DecisionIn, NormalisedEvent
 from .deps import get_session
@@ -142,5 +142,24 @@ def decide(case_id: str, decision: DecisionIn, request: Request, reviewer: str =
     case = _case_or_404(session, case_id)
     try:
         return decide_case(session, case, decision, reviewer, request.app.state.llm_for_case)
+    except DecisionRefused as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from None
+
+
+class RollbackIn(BaseModel):
+    reviewer: str
+    reason: str
+
+
+@router.post("/cases/{case_id}/rollback", response_model=Case)
+def rollback(case_id: str, body: RollbackIn, reviewer: str = Depends(require_reviewer),
+             session: Session = Depends(get_session)) -> Case:
+    """Day 19: undo the approved action (block, lock, isolation, quarantine). Needs the reviewer login."""
+    if body.reviewer != reviewer:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "reviewer in the body must be the logged-in reviewer")
+    if not body.reason.strip():
+        raise HTTPException(422, "say why the action is being undone")
+    try:
+        return rollback_case(session, _case_or_404(session, case_id), reviewer, body.reason.strip())
     except DecisionRefused as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from None

@@ -10,7 +10,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .api import cases, lab, live, wazuh
+from .api import cases, lab, live, metrics, wazuh
 from .config import settings
 from .db.session import Database
 from .orchestrator.llm_provider import default_llm_for_case
@@ -50,6 +50,7 @@ def create_app(database_url: str | None = None, llm_for_case=None, monitor: bool
     app.include_router(lab.router)
     app.include_router(wazuh.router)
     app.include_router(live.router)
+    app.include_router(metrics.router)
 
     @app.get("/api/health", tags=["health"])
     def health() -> dict:

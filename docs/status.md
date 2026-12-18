@@ -6,6 +6,7 @@ Only mark something **Done** when it is implemented and tested.
 
 | Day | Goal | Status |
 | --- | --- | --- |
+| 2026-12-17 | Day 19: undo of approved actions (block_ip, disable_account, isolate_host, quarantine_file; simulated and real in the lab, reviewer login + reason, audit, refused for kill_process/reset_password and twice); /api/metrics with time to detect / analyse / decide / contain, decisions and undo counts; dashboard metrics tiles (live) and an Undo panel on closed cases; 274 tests passing |
 | 2026-12-17 | Day 18: live mode: background monitor (lab + Wazuh, MONITOR_ENABLED) opens cases by itself; analysis in a worker thread (`?wait=false`); Server-Sent Events at /api/stream; dashboard updates live with pop-ups, Live indicator and a Live monitor box; an attack that grows updates its undecided case (old report to history, re-analysed, cool-down MONITOR_REANALYSE_SECONDS) or opens a follow-up case after a decision; docs/LIVE.md; 269 tests passing |
 | 1 | Repo, schemas, scenario A data, Gemini check script | Done (Gemini call not yet run with a real key) |
 | 2 | FastAPI + SQLite: POST /api/alerts creates a case | Done |

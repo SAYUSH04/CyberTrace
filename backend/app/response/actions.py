@@ -37,3 +37,18 @@ def execute_simulated(action: ProposedAction, scenario: str) -> ActionResult:
                             executed_at=now)
     return ActionResult(action_type=action.action_type, target=action.target, status=ActionStatus.SUCCEEDED,
                         detail=DESCRIPTIONS[action.action_type].format(t=action.target), executed_at=now)
+
+
+UNDO_DESCRIPTIONS = {
+    ActionType.BLOCK_IP: "Removed firewall rule CT-BLOCK-{t}; traffic from {t} is allowed again (simulated)",
+    ActionType.DISABLE_ACCOUNT: "Re-enabled account {t} (simulated)",
+    ActionType.ISOLATE_HOST: "Reconnected host {t} to the network (simulated)",
+    ActionType.QUARANTINE_FILE: "Restored {t} from quarantine (simulated)",
+}
+
+
+def undo_simulated(done: ActionResult) -> ActionResult:
+    """Day 19: undo a simulated action (only REVERSIBLE_ACTIONS reach here)."""
+    return ActionResult(action_type=done.action_type, target=done.target, status=ActionStatus.SUCCEEDED,
+                        detail=UNDO_DESCRIPTIONS[done.action_type].format(t=done.target),
+                        executed_at=datetime.now(UTC))

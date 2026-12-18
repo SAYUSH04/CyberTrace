@@ -71,3 +71,8 @@ pre.commands { background: #0f172a; color: #e2e8f0; padding: 8px 12px; border-ra
 .toast a { display: block; padding: 10px 14px; border-radius: 10px; background: #101828; color: #fff; text-decoration: none; box-shadow: 0 4px 14px rgba(0,0,0,.2); }
 tr.flash td { animation: flash 2s ease-out; }
 @keyframes flash { from { background: #fef0c7; } to { background: transparent; } }
+.undo { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+/* Day 19: metrics */
+.metrics { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+.metrics .tile .value { font-size: 22px; font-weight: 700; margin: 2px 0; }
+@media (max-width: 900px) { .metrics { grid-template-columns: repeat(2, 1fr); } }
