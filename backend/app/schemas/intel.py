@@ -9,7 +9,7 @@ Three outcomes are kept apart (design principle 5):
 from datetime import datetime
 from enum import Enum
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class IntelStatus(str, Enum):
@@ -40,5 +40,12 @@ class IntelResult(BaseModel):
     file_type: str | None = None
     file_name: str | None = None
     as_owner: str | None = None
+    # Day 23: AlienVault OTX and abuse.ch (ThreatFox, MalwareBazaar)
+    otx_pulses: int | None = None  # how many OTX community reports ("pulses") mention it
+    report_names: list[str] = Field(default_factory=list)  # a few pulse / report titles
+    malware_family: str | None = None  # e.g. "Cobalt Strike", "AgentTesla"
+    tags: list[str] = Field(default_factory=list)
+    ioc_confidence: int | None = None  # ThreatFox confidence 0-100
+    first_seen: str | None = None
     error: str | None = None
     retrieved_at: datetime

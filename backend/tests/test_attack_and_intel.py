@@ -278,3 +278,89 @@ def test_scenario_hash_gets_the_stub_virustotal_answer_in_a_case(client):
     h = next(t for t in case["threat_intel"] if t["indicator_type"] == "sha256")
     assert h["source"] == "virustotal_stub" and h["vt_malicious"] == 41 and h["intel_id"] == "T3"
     assert case["evidence_check"]["valid"]
+
+
+# ---------- Day 23: AlienVault OTX and abuse.ch ----------
+
+@pytest.fixture
+def feeds_mock(monkeypatch):
+    from app.tools import feeds
+    seen = []
+
+    def get(url, headers, timeout):
+        seen.append(("otx", url))
+        assert headers["X-OTX-API-KEY"] == "otx-key"
+        if "/IPv4/9.9.9.9/" in url:
+            return {"pulse_info": {"count": 0, "pulses": []}, "country_name": "Switzerland", "asn": "AS19281 Quad9"}
+        if "/domain/" in url:
+            raise urllib.error.HTTPError(url, 500, "err", {}, io.BytesIO(b"{}"))
+        return {"pulse_info": {"count": 3, "pulses": [
+            {"name": "Cobalt Strike C2 servers", "tags": ["c2", "cobaltstrike"],
+             "malware_families": [{"display_name": "Cobalt Strike"}]}]}, "country_name": "Netherlands"}
+
+    def post(url, body, headers, timeout):
+        assert headers["Auth-Key"] == "abuse-key"
+        text = body.decode()
+        seen.append(("abusech", url, text))
+        if "mb-api" in url:
+            return {"query_status": "ok", "data": [{"signature": "AgentTesla", "file_type": "exe",
+                                                     "file_name": "invoice.exe", "tags": ["exe", "AgentTesla"]}]}
+        if "evil.example-c2.net" in text:
+            return {"query_status": "ok", "data": [{"malware_printable": "Cobalt Strike", "confidence_level": 100,
+                                                     "threat_type_desc": "Botnet command and control", "tags": ["c2"]}]}
+        return {"query_status": "no_result"}
+    monkeypatch.setattr(feeds, "_get", get)
+    monkeypatch.setattr(feeds, "_post", post)
+    monkeypatch.setattr(settings, "otx_api_key", "otx-key")
+    monkeypatch.setattr(settings, "abusech_api_key", "abuse-key")
+    monkeypatch.setattr(settings, "threat_intel_provider", "otx,abusech")
+    feeds._cache.clear()
+    return seen
+
+
+def test_otx_and_abusech_for_ips_hashes_and_domains(feeds_mock):
+    results = threat_intel.lookup_indicators(["45.9.148.1", "9.9.9.9"], [HASH], ["evil.example-c2.net"], "none")
+    got = {(r.indicator, r.source): r for r in results}
+    otx_ip = got[("45.9.148.1", "alienvault_otx")]
+    assert otx_ip.status == IntelStatus.FOUND and otx_ip.otx_pulses == 3 and otx_ip.malware_family == "Cobalt Strike"
+    assert otx_ip.report_names == ["Cobalt Strike C2 servers"] and "c2" in otx_ip.tags
+    assert got[("9.9.9.9", "alienvault_otx")].status == IntelStatus.NOT_FOUND  # 0 pulses
+    assert got[("9.9.9.9", "threatfox")].status == IntelStatus.NOT_FOUND
+    mb = got[(HASH, "malwarebazaar")]
+    assert mb.status == IntelStatus.FOUND and mb.malware_family == "AgentTesla" and mb.file_name == "invoice.exe"
+    tf = got[("evil.example-c2.net", "threatfox")]
+    assert tf.status == IntelStatus.FOUND and tf.ioc_confidence == 100
+    otx_domain = got[("evil.example-c2.net", "alienvault_otx")]
+    assert otx_domain.status == IntelStatus.ERROR and "HTTP 500" in otx_domain.error  # unknown, not clean
+    ids = [r.intel_id for r in results]
+    assert ids == [f"T{i}" for i in range(1, len(results) + 1)]
+
+
+def test_feeds_without_keys_are_failed_lookups(monkeypatch, feeds_mock):
+    monkeypatch.setattr(settings, "otx_api_key", "")
+    monkeypatch.setattr(settings, "abusech_api_key", "")
+    results = threat_intel.lookup_indicators(["45.9.148.2"], [], [], "none")
+    errors = {r.source: r.error for r in results if r.status == IntelStatus.ERROR}
+    assert "OTX_API_KEY" in errors["alienvault_otx"] and "ABUSECH_API_KEY" in errors["threatfox"]
+
+
+def test_check_live_reports_ok_missing_and_failed(monkeypatch, feeds_mock, capsys):
+    import importlib.util
+    from pathlib import Path
+    spec = importlib.util.spec_from_file_location("check_live", Path(__file__).parents[1] / "scripts" / "check_live.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    monkeypatch.setattr(settings, "abuseipdb_api_key", "")
+    monkeypatch.setattr(settings, "virustotal_api_key", "vt-key")
+    monkeypatch.setattr(settings, "lab_docker", "no-such-docker-binary")
+
+    def vt_down(kind, value):
+        raise threat_intel.LookupFailed("VirusTotal: API key rejected")
+    monkeypatch.setattr(threat_intel, "_virustotal", vt_down)
+    monkeypatch.setattr("sys.argv", ["check_live.py"])
+    assert mod.main() == 1  # a FAILED service makes the check fail
+    states = {name: state for name, state, _ in mod.results}
+    assert states["AbuseIPDB"] == "MISSING" and states["VirusTotal"] == "FAILED"
+    assert states["AlienVault OTX"] == "OK" and states["abuse.ch"] == "OK"
+    assert states["MITRE ATT&CK data"] == "OK" and states["Docker lab"] == "MISSING"
+    assert "API key rejected" in capsys.readouterr().out

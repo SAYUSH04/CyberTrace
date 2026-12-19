@@ -56,6 +56,12 @@ class Settings(BaseSettings):
     virustotal_timeout_seconds: float = 15.0
     virustotal_cache_seconds: int = 86400
     virustotal_requests_per_minute: int = 4  # the free public API allows 4 a minute and 500 a day
+    # Day 23: AlienVault OTX (free key: https://otx.alienvault.com, Settings) and abuse.ch ThreatFox +
+    # MalwareBazaar (free Auth-Key: https://auth.abuse.ch). Add "otx" and/or "abusech" to the provider list.
+    otx_api_key: str = ""
+    abusech_api_key: str = ""
+    feeds_timeout_seconds: float = 10.0
+    feeds_cache_seconds: int = 3600
 
     # Day 17: Wazuh SIEM. By default the lab's Wazuh container is read with docker exec;
     # set WAZUH_ALERTS_FILE to read an alerts.json file instead (a Wazuh installed elsewhere).
@@ -75,7 +81,7 @@ class Settings(BaseSettings):
     reviewer_username: str = "reviewer"
     reviewer_password: str = "change-me"
 
-    @field_validator("gemini_api_key", "abuseipdb_api_key", "virustotal_api_key")
+    @field_validator("gemini_api_key", "abuseipdb_api_key", "virustotal_api_key", "otx_api_key", "abusech_api_key")
     @classmethod
     def _ignore_placeholder(cls, value: str) -> str:
         # Found on Day 7: the placeholder from .env.example was sent to Google as if it were a key.

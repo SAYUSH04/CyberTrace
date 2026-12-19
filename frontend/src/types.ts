@@ -51,6 +51,9 @@ export interface IntelResult {
   indicator_type?: 'ip' | 'sha256' | 'domain'; vt_malicious?: number | null; vt_suspicious?: number | null
   vt_engines?: number | null; vt_reputation?: number | null; threat_label?: string | null
   file_type?: string | null; file_name?: string | null; as_owner?: string | null
+  // Day 23: AlienVault OTX, ThreatFox, MalwareBazaar
+  otx_pulses?: number | null; report_names?: string[]; malware_family?: string | null; tags?: string[]
+  ioc_confidence?: number | null; first_seen?: string | null
 }
 
 // Day 16: ATT&CK technique matched by a code rule

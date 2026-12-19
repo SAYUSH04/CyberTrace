@@ -10,7 +10,9 @@ import type { AuditEntry, Case, NormalisedEvent } from '../types'
 const DECISION_LABELS = { approve: 'approved', reject: 'rejected', escalate: 'escalated', request_more_evidence: 'more evidence requested' } as const
 
 const CLAIM_TONE = { observation: 'info', inference: 'warn', recommendation: 'neutral' } as const
-const SOURCE_LABEL: Record<string, string> = { abuseipdb: 'AbuseIPDB live', abuseipdb_stub: 'AbuseIPDB stub', virustotal: 'VirusTotal live', virustotal_stub: 'VirusTotal stub' }
+const NO_RECORD: Record<string, string> = { alienvault_otx: 'in no OTX threat report', threatfox: 'not in ThreatFox', malwarebazaar: 'not in MalwareBazaar' }
+const SOURCE_LABEL: Record<string, string> = { abuseipdb: 'AbuseIPDB live', abuseipdb_stub: 'AbuseIPDB stub', virustotal: 'VirusTotal live', virustotal_stub: 'VirusTotal stub',
+  alienvault_otx: 'AlienVault OTX live', threatfox: 'ThreatFox (abuse.ch) live', malwarebazaar: 'MalwareBazaar (abuse.ch) live' }
 const INTEL_TONE = { found: 'bad', not_found: 'neutral', error: 'warn' } as const
 const CHECK_TONE = { effective: 'good', not_effective: 'bad', inconclusive: 'warn', not_applicable: 'neutral' } as const
 
@@ -230,6 +232,15 @@ export function CaseDetail({ id, back }: { id: string; back: () => void }) {
                       ? <>{t.vt_malicious} of {t.vt_engines} engines say malicious{t.vt_suspicious ? `, ${t.vt_suspicious} suspicious` : ''}
                           {t.threat_label ? `, ${t.threat_label}` : ''}{t.file_type ? `, ${t.file_type}` : ''}{t.as_owner ? `, ${t.as_owner}` : ''}</>
                       : t.status === 'found' && t.abuse_confidence_score != null && <>score {t.abuse_confidence_score}/100, {t.total_reports} reports, {t.usage_type}{t.country ? `, ${t.country}` : ''}{t.isp ? `, ${t.isp}` : ''}</>}
+                    {t.vt_engines == null && t.abuse_confidence_score == null && t.status === 'found' && <>
+                      {t.otx_pulses != null && `in ${t.otx_pulses} OTX threat reports`}
+                      {t.malware_family && `${t.otx_pulses != null ? ', ' : ''}malware ${t.malware_family}`}
+                      {t.ioc_confidence != null && `, confidence ${t.ioc_confidence}%`}
+                      {t.file_name && `, ${t.file_name}`}{t.file_type && !t.source.startsWith('virustotal') && `, ${t.file_type}`}
+                      {(t.report_names ?? []).filter(Boolean).length > 0 && <span className="muted small"> ({(t.report_names ?? []).filter(Boolean).slice(0, 2).join('; ')})</span>}
+                      {(t.tags ?? []).length > 0 && <span className="muted small"> tags: {(t.tags ?? []).slice(0, 5).join(', ')}</span>}
+                    </>}
+                    {t.status === 'not_found' && t.source in NO_RECORD && <>{NO_RECORD[t.source]}</>}
                     {t.source.startsWith('virustotal') && t.status === 'not_found' && t.vt_engines == null && <>VirusTotal has no record of it</>}{' '}
                     <span className="muted">({SOURCE_LABEL[t.source] ?? t.source})</span>
                     {t.status === 'error' && <>{t.error}: reputation unknown, not clean</>}
