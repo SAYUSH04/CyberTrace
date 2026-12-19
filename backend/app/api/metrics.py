@@ -100,3 +100,48 @@ def evaluation(session: Session = Depends(get_session)) -> dict:
         "saved": {"planted": _latest_saved("planted"), "live": _latest_saved("live"),
                   "canned": _latest_saved("canned")},
     }
+
+
+# ---------- Day 26: overview charts ----------
+
+@router.get("/overview")
+def overview(session: Session = Depends(get_session)) -> dict:
+    """Counts for the overview page: by severity, status, source and hour, and the top IPs, hosts and techniques."""
+    from collections import Counter
+    from datetime import timedelta
+
+    cases = repo.list_cases(session)
+    now = datetime.now(UTC)
+    hours = [(now - timedelta(hours=h)).replace(minute=0, second=0, microsecond=0) for h in range(23, -1, -1)]
+    per_hour = Counter(_aware(c.created_at).replace(minute=0, second=0, microsecond=0) for c in cases)
+    source = Counter({LAB_SOURCE: "Docker lab", WAZUH_SOURCE: "Wazuh"}.get(c.log_source, "Scenarios") for c in cases)
+    techniques = Counter((t.technique_id, t.name) for c in cases for t in (c.attack_techniques or []))
+    open_states = set(CaseStatus) - {CaseStatus.CLOSED, CaseStatus.REJECTED}
+    return {
+        "cases": len(cases),
+        "open": sum(1 for c in cases if c.status in open_states),
+        "needs_review": sum(1 for c in cases if c.status == CaseStatus.NEEDS_REVIEW),
+        "critical_or_high": sum(1 for c in cases if c.status in open_states
+                                and (c.agent_result.severity.value if c.agent_result else c.alert.severity.value)
+                                in ("critical", "high")),
+        "contained": sum(1 for c in cases if c.action_result and c.action_result.status == ActionStatus.SUCCEEDED),
+        "by_severity": dict(Counter((c.agent_result.severity if c.agent_result else c.alert.severity).value
+                                    for c in cases)),
+        "by_status": dict(Counter(c.status.value for c in cases)),
+        "by_source": dict(source),
+        "last_24h": [{"hour": h.isoformat(), "cases": per_hour.get(h, 0)} for h in hours],
+        "top_ips": Counter(c.alert.source_ip for c in cases if c.alert.source_ip).most_common(5),
+        "top_hosts": Counter(c.alert.host for c in cases if c.alert.host).most_common(5),
+        "top_techniques": [{"id": t[0], "name": t[1], "cases": n} for t, n in techniques.most_common(6)],
+    }
+
+
+@router.get("/readiness")
+def readiness(probe: bool = False) -> dict:
+    """Day 26: the readiness checks of scripts/check_live.py. probe=true also tests each threat-intel key once."""
+    from ..health import run_checks
+
+    checks = run_checks(probe=probe)
+    return {"checks": checks, "ok": sum(c["state"] == "OK" for c in checks),
+            "missing": sum(c["state"] == "MISSING" for c in checks),
+            "failed": sum(c["state"] == "FAILED" for c in checks), "probed": probe}

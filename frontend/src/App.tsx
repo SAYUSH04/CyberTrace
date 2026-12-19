@@ -3,11 +3,23 @@ import { type LiveEvent, useLiveConnection, useLiveEvents } from './live'
 import { CaseDetail } from './pages/CaseDetail'
 import { CaseList } from './pages/CaseList'
 import { EvaluationPage } from './pages/EvaluationPage'
+import { HealthPage } from './pages/HealthPage'
+import { OverviewPage } from './pages/OverviewPage'
+import { ReportPage } from './pages/ReportPage'
 
-// Tiny hash router: #/ is the case list, #/cases/<id> is one case, #/evaluation the numbers.
-const currentPage = () => (window.location.hash.startsWith('#/evaluation') ? 'evaluation' : 'cases')
+// Tiny hash router: #/ overview, #/cases list, #/cases/<id> one case, #/cases/<id>/report its printable
+// report, #/evaluation the numbers, #/health the readiness checks.
+type Page = 'overview' | 'cases' | 'evaluation' | 'health' | 'report'
+function currentPage(): Page {
+  const h = window.location.hash
+  if (h.startsWith('#/evaluation')) return 'evaluation'
+  if (h.startsWith('#/health')) return 'health'
+  if (/^#\/cases\/[^/?]+\/report/.test(h)) return 'report'
+  if (h.startsWith('#/cases')) return 'cases'
+  return 'overview'
+}
 function currentCaseId(): string | null {
-  const m = window.location.hash.match(/^#\/cases\/(.+)$/)
+  const m = window.location.hash.match(/^#\/cases\/([^/?]+)/)
   return m ? decodeURIComponent(m[1]) : null
 }
 
@@ -39,17 +51,20 @@ export default function App() {
       <header>
         <a href="#/" className="brand">CyberTrace</a>
         <nav className="tabs">
-          <a href="#/" className={page === 'cases' ? 'on' : ''}>Cases</a>
+          <a href="#/" className={page === 'overview' ? 'on' : ''}>Overview</a>
+          <a href="#/cases" className={page === 'cases' || page === 'report' ? 'on' : ''}>Cases</a>
           <a href="#/evaluation" className={page === 'evaluation' ? 'on' : ''}>Evaluation</a>
+          <a href="#/health" className={page === 'health' ? 'on' : ''}>Health</a>
         </nav>
-        <span className="muted">AI investigation with human approval &middot; single agent · simulated scenarios and a real Docker lab</span>
+        <span className="muted tagline">AI incident investigation with human approval</span>
         <span className="live muted" title="Live updates from the backend">
           <span className={`dot ${live ? 'on' : ''}`} /> {live ? 'Live' : 'Not live (reconnecting)'}
         </span>
       </header>
       <main>
-        {page === 'evaluation' ? <EvaluationPage /> : caseId
-          ? <CaseDetail id={caseId} back={() => { window.location.hash = '#/' }} />
+        {page === 'overview' ? <OverviewPage /> : page === 'evaluation' ? <EvaluationPage /> : page === 'health' ? <HealthPage />
+          : page === 'report' && caseId ? <ReportPage id={caseId} /> : caseId
+          ? <CaseDetail id={caseId} back={() => { window.location.hash = '#/cases' }} />
           : <CaseList open={id => { window.location.hash = `#/cases/${id}` }} />}
       </main>
       <div className="toast" aria-live="polite">
