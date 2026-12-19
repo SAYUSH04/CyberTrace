@@ -70,6 +70,12 @@ class Settings(BaseSettings):
     human_contain_seconds: float | None = None
     human_baseline_note: str = ""
     wazuh_container: str = "ct-lab-wazuh"
+    # Day 27: real actions on laptops through Wazuh active response. ONLY the laptops named here (their Wazuh
+    # agent names, comma list) can be changed, and only if they also have the CyberTrace script installed.
+    wazuh_ar_hosts: str = ""
+    wazuh_api_user: str = ""      # empty: read lab/wazuh/api.env (made by lab.py up --agents)
+    wazuh_api_password: str = ""
+    wazuh_ar_verify_seconds: float = 45.0
     wazuh_alerts_file: str = ""
     wazuh_min_level: int = 10  # Wazuh alerts at or above this level open a case
 

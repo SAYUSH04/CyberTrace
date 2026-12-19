@@ -5,15 +5,20 @@
 # Only the Wazuh manager gets this extra, normal network and two published ports:
 #   1514/tcp  agents send their events
 #   1515/tcp  agents enroll, with the password in lab/wazuh/authd.pass (made by lab.py, never committed)
+# Day 27: the Wazuh API user CyberTrace uses to run approved actions on opted-in laptops is in
+# lab/wazuh/api.env (made by lab.py, never committed). The API port 55000 is NOT published: CyberTrace
+# calls it from inside the container with docker exec.
 # The lab server, attacker and employee stay on the internal network: nothing from a laptop can reach them,
 # and CyberTrace never runs commands on a laptop (it only recommends them, see docs/WAZUH_AGENTS.md).
 services:
   wazuh:
+    env_file: ./wazuh/api.env
     ports:
       - "1514:1514"
       - "1515:1515"
     volumes:
       - ./wazuh/authd.pass:/wazuh-config-mount/etc/authd.pass:ro
+      - ./wazuh/local_rules.xml:/wazuh-config-mount/etc/rules/local_rules.xml:ro
     networks:
       agents: {}
 

@@ -55,6 +55,17 @@ def agent_password() -> str:
     return PASSWORD_FILE.read_text(encoding="utf-8").strip()
 
 
+API_ENV = REPO_ROOT / "lab" / "wazuh" / "api.env"
+
+
+def api_env() -> None:
+    """Day 27: the Wazuh API user CyberTrace uses for approved actions on opted-in laptops; made once."""
+    if not API_ENV.exists():
+        import secrets
+        password = f"Ct.{secrets.token_urlsafe(12)}-9a"  # Wazuh wants upper, lower, digit and a symbol
+        API_ENV.write_text(f"API_USERNAME=cybertrace\nAPI_PASSWORD={password}\n", encoding="utf-8")
+
+
 def compose(*args: str) -> int:
     return subprocess.call([*COMPOSE, *args])
 
@@ -193,6 +204,7 @@ def main() -> int:
     if args.agents:
         profile = ["-f", str(AGENTS_COMPOSE), *profile]
         print(f"Wazuh agent enrollment password: {agent_password()}  (also in lab/wazuh/authd.pass)")
+        api_env()
     if args.command == "up":
         if compose(*profile, "up", "-d", "--build"):
             return 1

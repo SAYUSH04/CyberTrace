@@ -91,13 +91,13 @@ export function CaseDetail({ id, back }: { id: string; back: () => void }) {
             {c.policy && <li><Tag tone={c.policy.allowed ? 'good' : 'bad'}>policy {c.policy.allowed ? 'allowed' : 'refused'}</Tag> {c.policy.reason}</li>}
             {c.action_result && (
               <li><Tag tone={c.action_result.status === 'succeeded' ? 'good' : c.action_result.status === 'recommended' ? 'warn' : 'bad'}>action {c.action_result.status}</Tag>{' '}
-                {c.action_result.status !== 'recommended' && <><Tag tone={c.action_result.simulated ? 'neutral' : 'warn'}>{c.action_result.simulated ? 'simulated' : 'real change in the lab'}</Tag>{' '}</>}
+                {c.action_result.status !== 'recommended' && <><Tag tone={c.action_result.simulated ? 'neutral' : 'warn'}>{c.action_result.simulated ? 'simulated' : c.action_result.executed_on ? `real change on ${c.action_result.executed_on}` : 'real change in the lab'}</Tag>{' '}</>}
                 {c.action_result.detail}
                 {c.action_result.commands && c.action_result.commands.length > 0 && (
                   c.action_result.status === 'recommended'
                     ? <><div className="muted small">Run these yourself on {c.alert.host} (CyberTrace did not run them):</div>
                         <pre className="commands">{c.action_result.commands.join('\n')}</pre></>
-                    : <details><summary>Commands run on the lab server</summary>
+                    : <details><summary>{c.action_result.executed_on ? 'Wazuh active response request' : 'Commands run on the lab server'}</summary>
                         <pre className="commands">{c.action_result.commands.join('\n')}</pre>
                       </details>
                 )}</li>
@@ -120,7 +120,7 @@ export function CaseDetail({ id, back }: { id: string; back: () => void }) {
               <li><Tag tone={c.rollback.result.status === 'succeeded' ? 'warn' : 'bad'}>{c.rollback.result.status === 'succeeded' ? 'undone' : 'undo failed'}</Tag>{' '}
                 by <strong>{c.rollback.reviewer}</strong> at {formatTime(c.rollback.rolled_back_at)}: {c.rollback.result.detail}. Reason: {c.rollback.reason}
                 {c.rollback.result.commands && c.rollback.result.commands.length > 0 && (
-                  <details><summary>Commands run on the lab server</summary>
+                  <details><summary>{c.rollback.result.executed_on ? 'Wazuh active response request' : 'Commands run on the lab server'}</summary>
                     <pre className="commands">{c.rollback.result.commands.join('\n')}</pre>
                   </details>
                 )}</li>
