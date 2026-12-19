@@ -3,6 +3,7 @@ import { type LiveEvent, throttle, useLiveEvents } from '../live'
 import { api } from '../api'
 import { ApprovalPanel } from '../components/ApprovalPanel'
 import { canUndo, RollbackPanel } from '../components/RollbackPanel'
+import { AttackTimeline } from '../components/AttackTimeline'
 import { SeverityBadge, StatusBadge, Tag } from '../components/Badge'
 import { ACTION_LABELS, formatTime } from '../format'
 import type { AuditEntry, Case, NormalisedEvent } from '../types'
@@ -59,7 +60,8 @@ export function CaseDetail({ id, back }: { id: string; back: () => void }) {
 
   return (
     <>
-      <button className="secondary" onClick={back}>&larr; All cases</button>
+      <div className="buttons"><button className="secondary" onClick={back}>&larr; All cases</button>
+        <a className="button-link" href={`#/cases/${c.case_id}/report`}>Incident report (print / PDF)</a></div>
       <section className="card">
         <div className="title-row">
           <h1>{c.case_id}</h1>
@@ -174,6 +176,7 @@ export function CaseDetail({ id, back }: { id: string; back: () => void }) {
             </table>
           </section>
 
+          <AttackTimeline c={c} events={events} highlight={highlight} />
           <div className="grid2">
             <section className="card">
               <h2>Timeline</h2>

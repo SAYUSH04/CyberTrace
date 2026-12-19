@@ -173,3 +173,13 @@ export interface Evaluation {
   human_baseline: { analyse: number | null; contain: number | null; note: string }
   saved: { planted: SavedRun | null; live: SavedRun | null; canned: SavedRun | null }
 }
+
+// Day 26: overview and health
+export interface Overview {
+  cases: number; open: number; needs_review: number; critical_or_high: number; contained: number
+  by_severity: Record<string, number>; by_status: Record<string, number>; by_source: Record<string, number>
+  last_24h: { hour: string; cases: number }[]
+  top_ips: [string, number][]; top_hosts: [string, number][]; top_techniques: { id: string; name: string; cases: number }[]
+}
+export interface HealthCheck { name: string; state: 'OK' | 'MISSING' | 'FAILED'; detail: string; group: string }
+export interface Health { checks: HealthCheck[]; ok: number; missing: number; failed: number; probed: boolean }

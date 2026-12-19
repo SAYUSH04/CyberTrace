@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api } from '../api'
 import { SeverityBadge, StatusBadge } from '../components/Badge'
 import { LabPanel } from '../components/LabPanel'
-import { MetricsBar } from '../components/MetricsBar'
 import { MonitorPanel } from '../components/MonitorPanel'
 import { type LiveEvent, throttle, useLiveEvents } from '../live'
 import { formatTime } from '../format'
@@ -56,7 +55,7 @@ export function CaseList({ open }: { open: (id: string) => void }) {
 
   const waiting = cases?.filter(c => c.status === 'NEEDS_REVIEW').length ?? 0
   // Day 20: filters
-  const [fStatus, setFStatus] = useState('')
+  const [fStatus, setFStatus] = useState(new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('status') ?? '')
   const [fSeverity, setFSeverity] = useState('')
   const [fText, setFText] = useState('')
   const statuses = [...new Set(cases?.map(c => c.status) ?? [])].sort()
@@ -78,7 +77,6 @@ export function CaseList({ open }: { open: (id: string) => void }) {
           <button onClick={submit} disabled={busy || !scenario}>{busy ? 'Investigating...' : 'Submit scenario alert'}</button>
                   </div>
       </section>
-      <MetricsBar />
       <MonitorPanel />
       <LabPanel onNewCases={ids => (ids.length === 1 ? open(ids[0]) : load())} />
       {error && <p className="alert bad">{error}</p>}
