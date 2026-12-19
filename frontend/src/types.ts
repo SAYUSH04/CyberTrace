@@ -152,3 +152,24 @@ export interface Metrics {
   post_action_checks: Record<string, number>
   reanalysed_cases: number
 }
+
+// Day 25: evaluation numbers
+export interface EvalRates {
+  cases: number; analysed: number; first_try_pass: number; final_pass: number; first_claims: number; first_flagged: number
+  final_claims: number; final_cited_claims: number; approved: number; rejected: number; escalated: number; more_evidence: number
+  actions_run: number; actions_failed: number; actions_recommended: number; checks_effective: number; checks_done: number
+  first_try_pass_rate: number | null; hallucination_rate: number | null; unsupported_claim_rate: number | null
+  final_pass_rate: number | null; evidence_coverage: number | null; reviewer_agreement: number | null
+  action_success_rate: number | null; effective_rate: number | null
+}
+export interface Accuracy { correct: number; judged: number }
+export interface SavedRun { file: string; summary: Record<string, unknown> & {
+  severity_accuracy?: Accuracy; action_accuracy?: Accuracy; key_evidence_recall?: Accuracy
+  runs?: number; answered?: number; first_try_pass?: number; expectations_met?: number
+  planted?: number; caught?: number; false_alarms?: number; clean_answers?: number } }
+export interface Evaluation {
+  cases: { all: EvalRates; by_source: Record<string, EvalRates> }
+  times_seconds: Record<'detect' | 'analyse' | 'decide' | 'contain', TimeSummary>
+  human_baseline: { analyse: number | null; contain: number | null; note: string }
+  saved: { planted: SavedRun | null; live: SavedRun | null; canned: SavedRun | null }
+}

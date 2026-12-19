@@ -69,3 +69,34 @@ def metrics(session: Session = Depends(get_session)) -> dict:
                                for o in ("effective", "not_effective", "inconclusive")},
         "reanalysed_cases": sum(1 for c in cases if c.report_history),
     }
+
+
+# ---------- Day 25: evaluation numbers for the project report ----------
+
+def _latest_saved(kind: str) -> dict | None:
+    """The newest evaluation/results/*-<kind>.json written by scripts/evaluate.py."""
+    import json
+
+    from ..config import REPO_ROOT
+
+    files = sorted((REPO_ROOT / "evaluation" / "results").glob(f"*-{kind}.json"))
+    if not files:
+        return None
+    data = json.loads(files[-1].read_text(encoding="utf-8"))
+    return {"file": files[-1].name, "summary": data.get("summary", {})}
+
+
+@router.get("/evaluation")
+def evaluation(session: Session = Depends(get_session)) -> dict:
+    from ..evaluation.real_cases import evaluate_cases, human_baseline
+
+    cases = repo.list_cases(session)
+    times = [case_times(c) for c in cases]
+    return {
+        "cases": evaluate_cases(cases, lambda case_id: repo.get_audit(session, case_id)),
+        "times_seconds": {k: _summary([t[k] for t in times if t[k] is not None])
+                          for k in ("detect", "analyse", "decide", "contain")},
+        "human_baseline": human_baseline(),
+        "saved": {"planted": _latest_saved("planted"), "live": _latest_saved("live"),
+                  "canned": _latest_saved("canned")},
+    }

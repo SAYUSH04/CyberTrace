@@ -37,6 +37,10 @@ class Run:
     first_problems: list[str] = field(default_factory=list)
     failed_checks: list[str] = field(default_factory=list)
     error: str | None = None
+    # Day 25: accuracy against the scenario's expected.json (None = the scenario does not define it)
+    severity_ok: bool | None = None
+    action_ok: bool | None = None
+    key_evidence_ok: bool | None = None
 
 
 def _rule(problem: str) -> str:
@@ -67,6 +71,10 @@ def _one(client: TestClient, name: str, attempt: int) -> Run:
     run = Run(scenario=name, attempt=attempt, model=report.model, seconds=round(seconds, 1),
               status=report.final_status, expectations_met=report.passed, first_valid=None, final_valid=None,
               failed_checks=[f"{c.name}: {c.detail}" if c.detail else c.name for c in report.checks if not c.passed])
+    checks = {c.name: c.passed for c in report.checks}
+    run.severity_ok = checks.get("severity acceptable")
+    run.action_ok = checks.get("action acceptable")
+    run.key_evidence_ok = checks.get("cites the key evidence")
     if not report.case_id:
         return run
     audit = client.get(f"/api/cases/{report.case_id}/audit").json()
@@ -122,8 +130,15 @@ def summarise(runs: list[Run]) -> dict:
         s["failed"] += r.first_valid is None
     rules = Counter(_rule(p) for r in answered for p in r.first_problems)
     models = Counter(r.model for r in answered if r.model)
+    def accuracy(attr: str) -> dict:
+        judged = [getattr(r, attr) for r in runs if getattr(r, attr) is not None]
+        return {"correct": sum(judged), "judged": len(judged)}
+
     return {
         "runs": len(runs),
+        "severity_accuracy": accuracy("severity_ok"),
+        "action_accuracy": accuracy("action_ok"),
+        "key_evidence_recall": accuracy("key_evidence_ok"),
         "answered": len(answered),
         "case_failures": len(runs) - len(answered),
         "first_try_pass": sum(bool(r.first_valid) for r in answered),
@@ -159,6 +174,10 @@ def to_markdown(s: dict, title: str) -> str:
         f"({pct(s['first_flagged'], s['first_claims'])}) |",
         f"| Evidence coverage (final answers) | {s['final_cited_claims']} of {s['final_claims']} claims cite a record "
         f"({pct(s['final_cited_claims'], s['final_claims'])}) |",
+        *[f"| {label} | {s[k]['correct']} of {s[k]['judged']} ({pct(s[k]['correct'], s[k]['judged'])}) |"
+          for k, label in [("severity_accuracy", "Severity accuracy (within the expected range)"),
+                           ("action_accuracy", "Action accuracy (an acceptable action and target)"),
+                           ("key_evidence_recall", "Cites all the key evidence")] if k in s],
         f"| Scenario expectations met | {s['expectations_met']} of {s['runs']} ({pct(s['expectations_met'], s['runs'])}) |",
         "",
         "| Scenario | Runs | Expectations met | First try OK | OK after retry | No report |",
