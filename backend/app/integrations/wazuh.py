@@ -32,6 +32,26 @@ BURST = timedelta(minutes=10)
 SYSLOG_PREFIX = re.compile(r"^\w{3}\s+\d+\s[\d:]{8}\s\S+\s[\w.-]+(?:\[\d+\])?:\s")
 NOISE_GROUPS = {"sca", "ossec", "rootcheck", "syscheck"}  # Wazuh's own housekeeping, not activity
 
+# Day 24: Windows events from Wazuh agents on real laptops (Security and Defender channels), by event ID.
+WINDOWS_EVENTS = {
+    "4625": ("failed_login", Outcome.FAILURE),
+    "4624": ("successful_login", Outcome.SUCCESS),
+    "4740": ("account_locked_out", Outcome.UNKNOWN),
+    "4720": ("user_created", Outcome.SUCCESS),
+    "4726": ("user_deleted", Outcome.SUCCESS),
+    "4728": ("group_member_added", Outcome.SUCCESS),
+    "4732": ("group_member_added", Outcome.SUCCESS),
+    "4756": ("group_member_added", Outcome.SUCCESS),
+    "1116": ("malware_detected", Outcome.UNKNOWN),
+    "1117": ("malware_action_taken", Outcome.SUCCESS),
+}
+# Opens a case even below WAZUH_MIN_LEVEL: rare on a laptop and worth a look every time.
+ALWAYS_CASE = {"user_created", "malware_detected"}
+WINDOWS_CASE_KINDS = {"user_created", "admin_group_member_added", "malware_detected"}
+CASE_CONTEXT = (*WINDOWS_CASE_KINDS, "malware_action_taken", "account_locked_out")
+ADMIN_GROUPS = {"administrators", "domain admins", "enterprise admins", "remote desktop users"}
+NO_IP = {"", "-", "::1", "127.0.0.1"}
+
 
 def read_alerts_text() -> str:
     if settings.wazuh_alerts_file:
@@ -63,8 +83,23 @@ def _timestamp(alert: dict) -> datetime:
     return datetime.strptime(alert["timestamp"], "%Y-%m-%dT%H:%M:%S.%f%z").astimezone(UTC)
 
 
+def _win(alert: dict) -> tuple[dict, dict]:
+    win = (alert.get("data") or {}).get("win") or {}
+    return win.get("system") or {}, win.get("eventdata") or {}
+
+
+def is_windows(alert: dict) -> bool:
+    return bool((alert.get("data") or {}).get("win")) or "windows" in alert["rule"]["groups"]
+
+
 def _event_type(alert: dict, message: str) -> tuple[str, Outcome]:
     groups = alert["rule"]["groups"]
+    if is_windows(alert):
+        system, data = _win(alert)
+        event_type, outcome = WINDOWS_EVENTS.get(str(system.get("eventID", "")), ("windows_event", Outcome.UNKNOWN))
+        if event_type == "group_member_added" and str(data.get("targetUserName", "")).lower() in ADMIN_GROUPS:
+            event_type = "admin_group_member_added"
+        return event_type, outcome
     if "sshd" in groups or alert.get("decoder", {}).get("parent") == "sshd" or alert.get("decoder", {}).get("name") == "sshd":
         for pattern, event_type, outcome in PATTERNS:  # same wording as the lab's auth.log parser
             if pattern.match(message):
@@ -81,15 +116,35 @@ def to_event(number: int, alert: dict) -> NormalisedEvent:
     full_log = alert.get("full_log", "")
     message = SYSLOG_PREFIX.sub("", full_log)
     event_type, outcome = _event_type(alert, message)
+    principal = data.get("dstuser") or data.get("srcuser")
+    source_ip, host, process, file_path = data.get("srcip"), None, alert.get("predecoder", {}).get("program_name"), None
+    if is_windows(alert):
+        system, win = _win(alert)
+        account = win.get("targetUserName")
+        if event_type in ("group_member_added", "admin_group_member_added"):
+            member = str(win.get("memberName") or "").split(",")[0].removeprefix("CN=")
+            account = member or win.get("memberSid")  # targetUserName is the group here
+        principal = account or win.get("subjectUserName") or win.get("detection User")
+        source_ip = win.get("ipAddress") if win.get("ipAddress") not in NO_IP else None
+        host = alert.get("agent", {}).get("name") or system.get("computer")
+        process = win.get("processName") or win.get("process Name") or None
+        file_path = str(win.get("path") or "").removeprefix("file:_") or None
+        message = system.get("message", "").strip('"').split("\r\n")[0] or rule["description"]
+        if event_type == "admin_group_member_added":
+            message += f" (group {win.get('targetUserName')})"
+        if event_type == "malware_detected":
+            message += f" ({win.get('threat Name') or win.get('threatName') or 'unknown threat'})"
     return NormalisedEvent(
         event_id=f"E{FIRST_ID + number}", timestamp=_timestamp(alert), source="wazuh", event_type=event_type,
-        outcome=outcome, principal=data.get("dstuser") or data.get("srcuser"),
-        asset_id=alert.get("predecoder", {}).get("hostname") or alert.get("agent", {}).get("name"),
-        source_ip=data.get("srcip"), process=alert.get("predecoder", {}).get("program_name"),
+        outcome=outcome, principal=principal,
+        asset_id=host or alert.get("predecoder", {}).get("hostname") or alert.get("agent", {}).get("name"),
+        source_ip=source_ip, process=process, file_path=file_path,
         message=f"{message} [Wazuh rule {rule['id']}, level {rule['level']}: {rule['description']}]",
         severity_original=str(rule["level"]),
         raw={"wazuh_id": alert.get("id"), "rule_id": rule["id"], "level": rule["level"], "groups": rule["groups"],
-             "mitre": rule.get("mitre", {}).get("id", []), "full_log": full_log},
+             "mitre": rule.get("mitre", {}).get("id", []), "full_log": full_log,
+             "os": "windows" if is_windows(alert) else "linux",
+             "windows_event_id": str(_win(alert)[0].get("eventID", "")) or None if is_windows(alert) else None},
         ingestion_time=datetime.now(UTC))
 
 
@@ -107,7 +162,8 @@ def _severity(level: int) -> Severity:
 
 def alerts_for_cases(events: list[NormalisedEvent]) -> list[AlertIn]:
     """One CyberTrace alert per IP and burst, built from the strongest Wazuh alert in it."""
-    strong = [e for e in events if int(e.raw["level"]) >= settings.wazuh_min_level]
+    strong = [e for e in events if int(e.raw["level"]) >= settings.wazuh_min_level or e.event_type in ALWAYS_CASE
+              or e.event_type == "admin_group_member_added"]
     groups: dict[str, list[list[NormalisedEvent]]] = defaultdict(list)
     for e in strong:
         key = e.source_ip or e.asset_id or "?"
@@ -118,11 +174,11 @@ def alerts_for_cases(events: list[NormalisedEvent]) -> list[AlertIn]:
     alerts = []
     for bursts in groups.values():
         for burst in bursts:
-            top = max(burst, key=lambda e: (int(e.raw["level"]), e.timestamp))
+            top = max(burst, key=lambda e: (e.event_type in WINDOWS_CASE_KINDS, int(e.raw["level"]), e.timestamp))
             start, end = burst[0].timestamp - BURST, burst[-1].timestamp
             related = [e for e in events if start <= e.timestamp <= end + timedelta(seconds=5)
                        and (e.source_ip == top.source_ip if top.source_ip else e.asset_id == top.asset_id)
-                       and e.event_type in ("failed_login", "successful_login", "invalid_user")]
+                       and e.event_type in ("failed_login", "successful_login", "invalid_user", *CASE_CONTEXT)]
             first_strong = burst[0]
             rule_desc = top.message.rsplit(": ", 1)[-1].rstrip("]")
             alerts.append(AlertIn(
@@ -133,7 +189,8 @@ def alerts_for_cases(events: list[NormalisedEvent]) -> list[AlertIn]:
                              f"level {top.raw['level']} ({rule_desc})."),
                 timestamp=top.timestamp, severity=_severity(int(top.raw["level"])),
                 user=top.principal, host=top.asset_id, source_ip=top.source_ip,
-                raw={"rule_id": "WAZUH", "wazuh_rules": sorted({e.raw["rule_id"] for e in burst}),
+                raw={"rule_id": "WAZUH", "host_os": top.raw.get("os", "linux"), "kind": top.event_type,
+                     "wazuh_rules": sorted({e.raw["rule_id"] for e in burst}),
                      "wazuh_mitre": sorted({m for e in burst for m in e.raw["mitre"]}),
                      "matched_events": sorted({e.event_id for e in related} | {e.event_id for e in burst},
                                               key=lambda i: int(i[1:]))}))

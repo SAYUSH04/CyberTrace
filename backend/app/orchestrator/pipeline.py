@@ -25,7 +25,7 @@ from ..integrations.wazuh import WAZUH_SOURCE
 from ..lab import LAB_SOURCE
 from ..lab.actions import execute_lab, undo_lab, verify_lab
 from ..llm import LLMClient, LLMError
-from ..response.actions import execute_simulated, undo_simulated
+from ..response.actions import REAL_HOST_ACTIONS, execute_simulated, recommend_on_real_host, undo_simulated
 from ..response.policy import check_policy
 from ..response.verify import verify_action
 from ..scenarios import load_scenario
@@ -215,6 +215,13 @@ def _respond(session: Session, case: Case) -> Case:
 
     # Day 14: a real change inside the Docker lab. Day 17: Wazuh cases about the lab server too.
     lab = case.log_source == LAB_SOURCE or (case.log_source == WAZUH_SOURCE and case.alert.host == settings.lab_host)
+    # Day 24: a Wazuh case about a real machine (a team laptop): recommend only, never run anything.
+    if case.log_source == WAZUH_SOURCE and not lab and action.action_type in REAL_HOST_ACTIONS:
+        result = recommend_on_real_host(action, case.alert.host, case.alert.raw.get("host_os", "linux"))
+        repo.add_audit(session, case.case_id, "action", result.detail, data=result.model_dump(mode="json"))
+        case = case.model_copy(update={"action_result": result})
+        return repo.update_case(session, case, CaseStatus.ESCALATED,
+                                message=f"Escalated: the owner of {case.alert.host} must run the recommended commands")
     result = execute_lab(action) if lab else execute_simulated(action, case.log_source)
     repo.add_audit(session, case.case_id, "action", result.detail, data=result.model_dump(mode="json"))
     case = case.model_copy(update={"action_result": result})
