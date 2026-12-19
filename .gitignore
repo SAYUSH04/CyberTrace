@@ -16,3 +16,5 @@ dist/
 .vscode/
 .idea/
 .DS_Store
+# Wazuh agent enrollment password (made by lab.py up --agents)
+lab/wazuh/authd.pass

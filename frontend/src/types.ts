@@ -75,7 +75,7 @@ export interface Decision {
 }
 
 export interface ActionResult {
-  action_type: ActionType; target: string | null; status: 'succeeded' | 'failed'
+  action_type: ActionType; target: string | null; status: 'succeeded' | 'failed' | 'recommended'
   simulated: boolean; detail: string; executed_at: string; commands?: string[]
 }
 

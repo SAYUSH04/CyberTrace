@@ -43,6 +43,18 @@ from app.main import create_app  # noqa: E402
 COMPOSE = ["docker", "compose", "-f", str(REPO_ROOT / "lab" / "docker-compose.yml")]
 
 
+AGENTS_COMPOSE = REPO_ROOT / "lab" / "docker-compose.agents.yml"
+PASSWORD_FILE = REPO_ROOT / "lab" / "wazuh" / "authd.pass"
+
+
+def agent_password() -> str:
+    """Day 24: the password laptops use to enroll their Wazuh agent; made once, kept out of git."""
+    if not PASSWORD_FILE.exists():
+        import secrets
+        PASSWORD_FILE.write_text(secrets.token_urlsafe(18) + "\n", encoding="utf-8")
+    return PASSWORD_FILE.read_text(encoding="utf-8").strip()
+
+
 def compose(*args: str) -> int:
     return subprocess.call([*COMPOSE, *args])
 
@@ -169,17 +181,22 @@ def main() -> int:
     parser.add_argument("command", choices=["up", "down", "normal", "attack", "plant", "detect", "wazuh-sync", "status",
                                             "reset", "demo"])
     parser.add_argument("--wazuh", action="store_true", help="up/down: include the Wazuh SIEM manager")
+    parser.add_argument("--agents", action="store_true", help="up: also let Wazuh agents on real laptops connect "
+                        "(ports 1514/1515, enrollment password; Day 24, see docs/WAZUH_AGENTS.md)")
     parser.add_argument("--succeed", action="store_true", help="attack: the attacker finds the password "
                         "(demo: same as --kind stolen)")
     parser.add_argument("--drop-only", action="store_true", help="plant: copy the file but do not run it")
     parser.add_argument("--kind", choices=list(KINDS), default=None, help="demo: which attack (default guess)")
     args = parser.parse_args()
 
-    profile = ["--profile", "wazuh"] if args.wazuh else []
+    profile = ["--profile", "wazuh"] if args.wazuh or args.agents else []
+    if args.agents:
+        profile = ["-f", str(AGENTS_COMPOSE), *profile]
+        print(f"Wazuh agent enrollment password: {agent_password()}  (also in lab/wazuh/authd.pass)")
     if args.command == "up":
         if compose(*profile, "up", "-d", "--build"):
             return 1
-        if args.wazuh:
+        if args.wazuh or args.agents:
             print("waiting for Wazuh to start (up to 3 minutes)...")
             for _ in range(90):
                 if "wazuh-analysisd is running" in run(settings.wazuh_container, ["/var/ossec/bin/wazuh-control", "status"]).output:
@@ -191,7 +208,7 @@ def main() -> int:
         print("waiting for the SSH server..." if wait_for_ssh() else "SSH server did not start; see: docker logs ct-lab-target")
         return 0
     if args.command == "down":
-        return compose("--profile", "wazuh", "down")
+        return compose(*(["-f", str(AGENTS_COMPOSE)] if args.agents else []), "--profile", "wazuh", "down")
     try:
         if args.command == "normal":
             normal()

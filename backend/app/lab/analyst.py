@@ -24,6 +24,10 @@ def lab_report(prompt: str) -> str:
     alert, events, intel = evidence["alert"], evidence["log_events"], evidence["threat_intel"]
     if alert.get("raw", {}).get("rule_id") in ("LAB-EXEC-TMP", "LAB-FILE-TMP"):
         return _program_report(alert, events)
+    if alert.get("raw", {}).get("kind") in ("user_created", "admin_group_member_added", "malware_detected"):
+        return _windows_report(alert, events)
+    windows = alert.get("raw", {}).get("host_os") == "windows"
+    proto = "Windows logon" if windows else "SSH"
     ip, host = alert.get("source_ip"), alert.get("host")
     matched = set(alert.get("raw", {}).get("matched_events", []))
     failures = [e for e in events if e["event_id"] in matched and e["event_type"] == "failed_login"]
@@ -36,10 +40,10 @@ def lab_report(prompt: str) -> str:
     first, last = failures[0], failures[-1]
 
     claims = [{"claim_id": "C1", "claim_type": "observation", "evidence_event_ids": f_ids, "contradicting_event_ids": [],
-               "statement": f"{len(failures)} failed SSH password attempts came from {ip} between "
+               "statement": f"{len(failures)} failed {proto} password attempts came from {ip} between "
                             f"{_hm(first['timestamp'])} and {_hm(last['timestamp'])} UTC."}]
-    timeline = [{"timestamp": first["timestamp"], "event_id": first["event_id"], "description": f"First failed SSH login from {ip}"},
-                {"timestamp": last["timestamp"], "event_id": last["event_id"], "description": f"Last failed SSH login from {ip}"}]
+    timeline = [{"timestamp": first["timestamp"], "event_id": first["event_id"], "description": f"First failed {proto} login from {ip}"},
+                {"timestamp": last["timestamp"], "event_id": last["event_id"], "description": f"Last failed {proto} login from {ip}"}]
     unknowns = ["Who controls the source IP and whether the attempts were authorised (for example a penetration test)"]
     if baseline:
         b = baseline[-1]
@@ -58,7 +62,7 @@ def lab_report(prompt: str) -> str:
         s = success
         claims.append({"claim_id": "C3", "claim_type": "observation", "evidence_event_ids": [s["event_id"]],
                        "contradicting_event_ids": [],
-                       "statement": f"An SSH password login for {user} from {ip} succeeded at {_hm(s['timestamp'])} UTC."})
+                       "statement": f"A {proto} password login for {user} from {ip} succeeded at {_hm(s['timestamp'])} UTC."})
         claims.append({"claim_id": "C4", "claim_type": "inference", "evidence_event_ids": [*f_ids, s["event_id"]],
                        "contradicting_event_ids": [],
                        "statement": f"The password for {user} was probably guessed, so whoever made these attempts "
@@ -67,8 +71,8 @@ def lab_report(prompt: str) -> str:
                        "contradicting_event_ids": [],
                        "statement": f"Lock {user} until the password is changed, then also consider blocking {ip}."})
         timeline.append({"timestamp": s["timestamp"], "event_id": s["event_id"],
-                         "description": f"Successful SSH login for {user} from {ip}"})
-        unknowns.append(f"What the SSH session for {user} did after the login: sshd does not log commands")
+                         "description": f"Successful {proto} login for {user} from {ip}"})
+        unknowns.append(f"What the {proto} session for {user} did after the login: the logon events do not show it")
         action = {"action_type": "disable_account", "target": user,
                   "reason": f"The password for {user} appears to be known to the source of the attack ({ip}).",
                   "expected_benefit": f"Nobody can log in as {user} with the guessed password, from any IP.",
@@ -77,7 +81,7 @@ def lab_report(prompt: str) -> str:
         severity, confidence = Severity.HIGH, "medium"
         reason = ("Several failed attempts and then a success from the same IP, which is not where the user "
                   "logged in before. Not high, because the login could still be the real user.")
-        summary = (f"{ip} made {len(failures)} failed SSH password attempts on {host} and then logged in as {user}. "
+        summary = (f"{ip} made {len(failures)} failed {proto} password attempts on {host} and then logged in as {user}. "
                    f"This fits password guessing that worked, but it is not confirmed that {user} did not make the login.")
     else:
         claims.append({"claim_id": "C3", "claim_type": "inference", "evidence_event_ids": f_ids,
@@ -87,21 +91,21 @@ def lab_report(prompt: str) -> str:
                        "contradicting_event_ids": [],
                        "statement": f"Block {ip} so that it cannot keep trying."})
         action = {"action_type": "block_ip", "target": ip,
-                  "reason": f"{ip} is the source of all the failed SSH attempts.",
+                  "reason": f"{ip} is the source of all the failed {proto} attempts.",
                   "expected_benefit": f"Stops further password guessing from {ip}.",
                   "possible_impact": f"Anyone legitimately using {ip} also loses access to {host}.",
                   "reversible": True}
         severity, confidence = Severity.MEDIUM, "high"
         reason = "Many failures from one IP in a short time and no success; the pattern is clear in the logs."
-        summary = (f"{ip} made {len(failures)} failed SSH password attempts on {host} in a short time. "
+        summary = (f"{ip} made {len(failures)} failed {proto} password attempts on {host} in a short time. "
                    "None succeeded.")
 
     users = sorted({e["principal"] for e in failures if e.get("principal")} | ({user} if user else set()))
     return json.dumps({
-        "alert_category": "SSH password guessing", "severity": severity.value, "confidence": confidence,
+        "alert_category": f"{proto} password guessing", "severity": severity.value, "confidence": confidence,
         "confidence_reason": reason, "summary": summary,
         "affected_entities": {"users": users, "hosts": [host] if host else [], "ips": [ip] if ip else [],
-                              "domains": [], "processes": ["sshd"]},
+                              "domains": [], "processes": [] if windows else ["sshd"]},
         "timeline": timeline, "claims": claims, "unknowns": unknowns, "proposed_action": action})
 
 
@@ -175,5 +179,75 @@ def _program_report(alert: dict, events: list[dict]) -> str:
         "affected_entities": {"users": [user] if user else [], "hosts": [host] if host else [],
                               "ips": [login["source_ip"]] if login else [], "domains": [],
                               "processes": [name] if started else []},
+        "timeline": sorted(timeline, key=lambda t: t["timestamp"]), "claims": claims, "unknowns": unknowns,
+        "proposed_action": action})
+
+
+def _windows_report(alert: dict, events: list[dict]) -> str:
+    """Day 24: a Windows event from a Wazuh agent on a team laptop: new account, new admin, or malware."""
+    kind, host = alert["raw"]["kind"], alert.get("host")
+    matched = set(alert["raw"].get("matched_events", []))
+    mine = [e for e in events if e["event_id"] in matched] or [e for e in events if e.get("asset_id") == host]
+    top = next(e for e in reversed(mine) if e["event_type"] == kind)
+    created = next((e for e in mine if e["event_type"] == "user_created"), None)
+    user, at = top.get("principal"), _hm(top["timestamp"])
+    claims, timeline = [], []
+
+    def claim(kind_: str, ids: list[str], text: str) -> None:
+        claims.append({"claim_id": f"C{len(claims) + 1}", "claim_type": kind_, "evidence_event_ids": ids,
+                       "contradicting_event_ids": [], "statement": text})
+
+    if kind == "malware_detected":
+        path = top.get("file_path") or "an unknown file"
+        claim("observation", [top["event_id"]], f"Microsoft Defender on {host} reported a detection for {path} at {at} UTC.")
+        cleaned = next((e for e in mine if e["event_type"] == "malware_action_taken"), None)
+        if cleaned:
+            claim("observation", [cleaned["event_id"]], "Defender then reported that it acted on the detection.")
+        claim("inference", [top["event_id"]], f"{path} is probably unwanted software that reached {host}"
+              + (f" while {user} was signed in." if user else "."))
+        claim("recommendation", [top["event_id"]], f"Quarantine {path} and run a scan on {host}.")
+        action = {"action_type": "quarantine_file", "target": path,
+                  "reason": f"Defender flagged {path} on {host}.",
+                  "expected_benefit": "The file can no longer be opened, and its hash is kept for analysis.",
+                  "possible_impact": "If the detection is wrong, the file must be restored from quarantine.",
+                  "reversible": True}
+        category, severity, confidence = "Malware detected on a laptop", "high", "medium"
+        summary = f"Microsoft Defender on {host} detected {path}. Whether it ran before the detection is unknown."
+        unknowns = ["Whether the file ran before Defender caught it", "How the file reached the laptop"]
+    else:
+        if created:
+            claim("observation", [created["event_id"]], f"A new local account {created.get('principal')} was created "
+                  f"on {host} at {_hm(created['timestamp'])} UTC.")
+            timeline.append({"timestamp": created["timestamp"], "event_id": created["event_id"],
+                             "description": f"Account {created.get('principal')} created"})
+        if kind == "admin_group_member_added":
+            claim("observation", [top["event_id"]], f"{user} was added to an administrators group on {host} at {at} UTC.")
+            timeline.append({"timestamp": top["timestamp"], "event_id": top["event_id"],
+                             "description": f"{user} added to an administrators group"})
+        ids = [e["event_id"] for e in (created, top) if e]
+        claim("inference", ids, f"Someone gave {user} a way to sign in to {host}"
+              + (" with full administrator rights." if kind == "admin_group_member_added" else "."))
+        claim("recommendation", [top["event_id"]], f"Disable {user} until the owner of {host} confirms it is expected.")
+        action = {"action_type": "disable_account", "target": user,
+                  "reason": f"{user} is a new{' administrator' if kind == 'admin_group_member_added' else ''} "
+                            f"account on {host} that nobody has confirmed.",
+                  "expected_benefit": f"Nobody can sign in as {user} until it is checked.",
+                  "possible_impact": f"If {user} was created on purpose, its owner cannot use it until re-enabled.",
+                  "reversible": True}
+        category = "New administrator account" if kind == "admin_group_member_added" else "New local account"
+        severity = "high" if kind == "admin_group_member_added" else "medium"
+        confidence = "medium"
+        summary = (f"A new account {user} appeared on {host}"
+                   + (" and was made an administrator." if kind == "admin_group_member_added" else ".")
+                   + " This can be normal IT work or an attacker keeping access; the events do not say which.")
+        unknowns = [f"Whether the owner of {host} or IT created {user} on purpose"]
+    if not timeline:
+        timeline.append({"timestamp": top["timestamp"], "event_id": top["event_id"], "description": claims[0]["statement"]})
+    return json.dumps({
+        "alert_category": category, "severity": severity, "confidence": confidence,
+        "confidence_reason": "The Windows event is clear, but it does not show who intended it.",
+        "summary": summary,
+        "affected_entities": {"users": [user] if user else [], "hosts": [host] if host else [], "ips": [],
+                              "domains": [], "processes": []},
         "timeline": sorted(timeline, key=lambda t: t["timestamp"]), "claims": claims, "unknowns": unknowns,
         "proposed_action": action})

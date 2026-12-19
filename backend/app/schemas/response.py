@@ -18,6 +18,7 @@ class PolicyDecision(StrictModel):
 class ActionStatus(str, Enum):
     SUCCEEDED = "succeeded"
     FAILED = "failed"
+    RECOMMENDED = "recommended"  # Day 24: real machine; CyberTrace showed the commands and changed nothing
 
 
 class ActionResult(StrictModel):
@@ -27,7 +28,8 @@ class ActionResult(StrictModel):
     simulated: bool = True  # False only for real changes inside the Docker lab (Day 14)
     detail: str
     executed_at: datetime
-    commands: list[str] = Field(default_factory=list, description="Lab only: each command run and its output")
+    commands: list[str] = Field(default_factory=list, description="Lab: each command run and its output. "
+                                "Real machines (Day 24): the commands a person should run; none were run")
 
 
 # Day 19: actions a reviewer can undo (e.g. after a false positive). Killing a process or setting a
