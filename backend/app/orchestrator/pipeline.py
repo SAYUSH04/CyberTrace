@@ -86,7 +86,7 @@ def analyse_case(session: Session, case: Case, llm_for_case: LLMForCase,
     case = repo.update_case(session, case.model_copy(update={"threat_intel": intel, "attack_techniques": techniques}))
 
     data = AgentInput(alert=case.alert, events=events, threat_intel=intel,
-                      unavailable_sources=case.unavailable_sources)
+                      unavailable_sources=case.unavailable_sources, attack_techniques=techniques)
     try:
         llm = llm_for_case(case)
         run = run_agent(llm, data, reviewer_request=reviewer_request)

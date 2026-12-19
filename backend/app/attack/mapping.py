@@ -15,22 +15,25 @@ from datetime import timedelta
 
 from ..schemas import AlertIn, NormalisedEvent
 from ..schemas.attack import AttackTechnique
+from .catalog import attack_version, technique
 
+# Fallback names (used only if data/attack/enterprise-attack.compact.json is missing); the
+# tests check every ID here against MITRE's data, so a rule cannot use a retired technique.
 TECHNIQUES = {
     "T1110.001": ("Brute Force: Password Guessing", "Credential Access"),
     "T1110.003": ("Brute Force: Password Spraying", "Credential Access"),
-    "T1078": ("Valid Accounts", "Initial Access, Persistence, Defense Evasion"),
+    "T1078": ("Valid Accounts", "Stealth, Persistence, Privilege Escalation, Initial Access"),
     "T1021.004": ("Remote Services: SSH", "Lateral Movement"),
-    "T1133": ("External Remote Services", "Initial Access, Persistence"),
+    "T1133": ("External Remote Services", "Persistence, Initial Access"),
     "T1566.002": ("Phishing: Spearphishing Link", "Initial Access"),
     "T1204.002": ("User Execution: Malicious File", "Execution"),
-    "T1036.007": ("Masquerading: Double File Extension", "Defense Evasion"),
-    "T1036.005": ("Masquerading: Match Legitimate Resource Name or Location", "Defense Evasion"),
-    "T1564.001": ("Hide Artifacts: Hidden Files and Directories", "Defense Evasion"),
+    "T1036.007": ("Masquerading: Double File Extension", "Stealth"),
+    "T1036.005": ("Masquerading: Match Legitimate Resource Name or Location", "Stealth"),
+    "T1564.001": ("Hide Artifacts: Hidden Files and Directories", "Stealth"),
     "T1496": ("Resource Hijacking", "Impact"),
     "T1190": ("Exploit Public-Facing Application", "Initial Access"),
     "T1059.001": ("Command and Scripting Interpreter: PowerShell", "Execution"),
-    "T1027": ("Obfuscated Files or Information", "Defense Evasion"),
+    "T1027": ("Obfuscated Files or Information", "Stealth"),
     "T1087.001": ("Account Discovery: Local Account", "Discovery"),
     "T1567": ("Exfiltration Over Web Service", "Exfiltration"),
     "T1071.001": ("Application Layer Protocol: Web Protocols", "Command and Control"),
@@ -293,6 +296,13 @@ def map_techniques(alert: AlertIn, events: list[NormalisedEvent]) -> list[Attack
         if hit:
             ids, why = hit
             name, tactic = TECHNIQUES[technique_id]
-            found.append(AttackTechnique(technique_id=technique_id, name=name, tactic=tactic, event_ids=ids, why=why,
-                                         url=f"https://attack.mitre.org/techniques/{technique_id.replace('.', '/')}/"))
+            official = technique(technique_id)  # Day 21: MITRE's own name, tactics, description, mitigations
+            if official:
+                name, tactic = official["full_name"], ", ".join(official["tactics"])
+            found.append(AttackTechnique(
+                technique_id=technique_id, name=name, tactic=tactic, event_ids=ids, why=why,
+                url=f"https://attack.mitre.org/techniques/{technique_id.replace('.', '/')}/",
+                description=official["description"] if official else "",
+                mitigations=official["mitigations"] if official else [],
+                attack_version=attack_version() if official else None))
     return found

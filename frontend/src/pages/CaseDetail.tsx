@@ -186,12 +186,31 @@ export function CaseDetail({ id, back }: { id: string; back: () => void }) {
               ))}
               {r.unknowns.length ? <ul>{r.unknowns.map(u => <li key={u}>{u}</li>)}</ul> : <p className="muted">Nothing listed.</p>}
               <h2>MITRE ATT&amp;CK</h2>
-              <p className="muted small">Matched by fixed rules in code (not by the AI). A hint, not a verdict: check the events.</p>
+              <p className="muted small">
+                Matched by fixed rules in code (not by the AI). A hint, not a verdict: check the events.
+                {c.attack_techniques?.[0]?.attack_version && <> Names, descriptions and mitigations from MITRE ATT&amp;CK v{c.attack_techniques[0].attack_version}.</>}
+              </p>
               <ul className="plain">
                 {(c.attack_techniques ?? []).map(t => (
-                  <li key={t.technique_id}>
-                    <a href={t.url} target="_blank" rel="noreferrer"><code>{t.technique_id}</code></a> {t.name}{' '}
+                  <li key={t.technique_id} className="technique">
+                    <a href={t.url} target="_blank" rel="noreferrer"><code>{t.technique_id}</code></a> <strong>{t.name}</strong>{' '}
                     <span className="muted">({t.tactic})</span>: {t.why} <Ids ids={t.event_ids} highlight={highlight} />
+                    {(t.description || (t.mitigations ?? []).length > 0) && (
+                      <details>
+                        <summary className="muted small">What MITRE says{t.mitigations?.length ? ` · ${t.mitigations.length} mitigation${t.mitigations.length === 1 ? '' : 's'}` : ''}</summary>
+                        {t.description && <p className="small">{t.description}</p>}
+                        {(t.mitigations ?? []).length > 0 && (
+                          <ul className="small">
+                            {t.mitigations!.map(m => (
+                              <li key={`${m.id}-${m.name}`}>
+                                {m.id && <a href={`https://attack.mitre.org/mitigations/${m.id}/`} target="_blank" rel="noreferrer"><code>{m.id}</code></a>} {m.name}
+                                {m.how && <span className="muted">: {m.how}</span>}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </details>
+                    )}
                   </li>
                 ))}
                 {!(c.attack_techniques ?? []).length && <li className="muted">No technique matched.</li>}

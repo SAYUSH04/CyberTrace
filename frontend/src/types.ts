@@ -50,7 +50,11 @@ export interface IntelResult {
 }
 
 // Day 16: ATT&CK technique matched by a code rule
-export interface AttackTechnique { technique_id: string; name: string; tactic: string; url: string; event_ids: string[]; why: string }
+export interface AttackTechnique {
+  technique_id: string; name: string; tactic: string; url: string; event_ids: string[]; why: string
+  // Day 21: from MITRE's official ATT&CK data
+  description?: string; mitigations?: { id: string | null; name: string; how: string }[]; attack_version?: string | null
+}
 
 export interface EvidenceCheck {
   valid: boolean; cited_event_ids: string[]; missing_event_ids: string[]; problems: string[]; warnings: string[]; flagged_claim_ids?: string[]
