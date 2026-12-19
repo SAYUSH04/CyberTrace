@@ -1,0 +1,19 @@
+<!-- CyberTrace (Day 27): result reports from the CyberTrace active-response script on opted-in laptops.
+     The script writes Application event 1000 (done) or 1001 (refused or failed) with source "CyberTrace";
+     the Windows agent sends it here, and CyberTrace reads these alerts as its post-action check. -->
+<group name="cybertrace,">
+  <rule id="100200" level="5">
+    <if_sid>60600</if_sid>  <!-- Application channel, information -->
+    <field name="win.system.providerName">^CyberTrace$</field>
+    <field name="win.system.eventID">^1000$</field>
+    <description>CyberTrace action done on the laptop</description>
+    <options>no_full_log</options>
+  </rule>
+  <rule id="100201" level="5">
+    <if_sid>60601</if_sid>  <!-- Application channel, warning -->
+    <field name="win.system.providerName">^CyberTrace$</field>
+    <field name="win.system.eventID">^1001$</field>
+    <description>CyberTrace action refused or failed on the laptop</description>
+    <options>no_full_log</options>
+  </rule>
+</group>

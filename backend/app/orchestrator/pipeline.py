@@ -22,6 +22,7 @@ from ..config import settings
 from ..db import repository as repo
 from ..evidence import check_evidence
 from ..integrations.wazuh import WAZUH_SOURCE
+from ..integrations.wazuh_ar import can_run_on, execute_laptop, undo_laptop, verify_laptop
 from ..lab import LAB_SOURCE
 from ..lab.actions import execute_lab, undo_lab, verify_lab
 from ..llm import LLMClient, LLMError
@@ -215,7 +216,23 @@ def _respond(session: Session, case: Case) -> Case:
 
     # Day 14: a real change inside the Docker lab. Day 17: Wazuh cases about the lab server too.
     lab = case.log_source == LAB_SOURCE or (case.log_source == WAZUH_SOURCE and case.alert.host == settings.lab_host)
-    # Day 24: a Wazuh case about a real machine (a team laptop): recommend only, never run anything.
+    # Day 27: an opted-in laptop (WAZUH_AR_HOSTS): run block_ip / disable_account for real through Wazuh.
+    if case.log_source == WAZUH_SOURCE and not lab and can_run_on(case.alert.host, action.action_type):
+        result = execute_laptop(action, case.alert.host, case.case_id)
+        repo.add_audit(session, case.case_id, "action", result.detail, data=result.model_dump(mode="json"))
+        case = case.model_copy(update={"action_result": result})
+        if result.status == ActionStatus.FAILED:
+            return repo.update_case(session, case, CaseStatus.ESCALATED, message="Escalated: the action failed")
+        case = repo.update_case(session, case, CaseStatus.ACTION_EXECUTED)
+        check = verify_laptop(result, case.case_id)
+        repo.add_audit(session, case.case_id, "post_action_check", f"{check.outcome.value}: {check.explanation}",
+                       data=check.model_dump(mode="json"))
+        case = case.model_copy(update={"post_action_check": check})
+        if check.outcome != CheckOutcome.EFFECTIVE:
+            return repo.update_case(session, case, CaseStatus.ESCALATED,
+                                    message=f"Escalated: {case.alert.host} did not confirm the action")
+        return repo.update_case(session, case, CaseStatus.CLOSED, message="Closed: the laptop confirmed the action")
+    # Day 24: a Wazuh case about any other real machine: recommend only, never run anything.
     if case.log_source == WAZUH_SOURCE and not lab and action.action_type in REAL_HOST_ACTIONS:
         result = recommend_on_real_host(action, case.alert.host, case.alert.raw.get("host_os", "linux"))
         repo.add_audit(session, case.case_id, "action", result.detail, data=result.model_dump(mode="json"))
@@ -261,7 +278,8 @@ def rollback_case(session: Session, case: Case, reviewer: str, reason: str) -> C
     if done.action_type not in REVERSIBLE_ACTIONS:
         raise DecisionRefused(f"{done.action_type.value} cannot be undone (the process is gone or the old password "
                               "is not kept); the reviewer must fix this by hand")
-    result = undo_simulated(done) if done.simulated else undo_lab(done)
+    result = (undo_simulated(done) if done.simulated
+              else undo_laptop(done, case.case_id) if done.executed_on else undo_lab(done))
     rollback = Rollback(reviewer=reviewer, reason=reason, result=result, rolled_back_at=datetime.now(UTC))
     repo.add_audit(session, case.case_id, "rollback", f"{result.detail} (reason: {reason})", actor=reviewer,
                    data=rollback.model_dump(mode="json"))

@@ -10,10 +10,9 @@ reach the lab's Wazuh manager, and CyberTrace opens cases from them:
 | 4728 / 4732 / 4756 added to a group | `group_member_added` (`admin_group_member_added` for Administrators) | always for admin groups |
 | Defender 1116 / 1117 | `malware_detected`, `malware_action_taken` | always |
 
-**Safety rule: CyberTrace never changes a real laptop.** When a reviewer approves an action on a laptop case,
-the action is **recommended**, not run: the case shows the exact PowerShell commands (for example
+**Safety rule: a laptop is only changed if its owner opted in (section 5).** On other laptops an approved
+action is **recommended**, not run: the case shows the exact PowerShell commands (for example
 `Disable-LocalUser -Name "support_tmp"`), and the case goes to ESCALATED until the laptop's owner runs them.
-Real automatic actions stay inside the Docker lab.
 
 ```text
 team laptop (Wazuh agent) --1514/1515--> Windows PC running the lab --> WSL --> Docker: Wazuh manager
@@ -91,3 +90,38 @@ themselves). Approve the action, and the case shows the commands to run. Clean u
 
 On the laptop: Settings, Apps, uninstall "Wazuh Agent". On the lab PC:
 `docker exec -it ct-lab-wazuh /var/ossec/bin/manage_agents` and choose R (remove).
+
+## 5. Real actions on your laptop (opt-in, Day 27)
+
+After a reviewer approves, CyberTrace can **block an IP** or **disable a local account** on a laptop for real,
+through Wazuh active response, and every such action can be undone from the case. Two opt-ins, both needed:
+
+1. **On the laptop** (PowerShell as Administrator), install the CyberTrace script from the repo's
+   `agent\windows` folder (copy the two files to the laptop first, e.g. from GitHub):
+
+   ```powershell
+   Copy-Item cybertrace-ar.cmd, cybertrace-ar.ps1 "C:\Program Files (x86)\ossec-agent\active-response\bin\"
+   Restart-Service -Name wazuh
+   ```
+
+2. **On the lab PC**, name the laptop in `.env` (its Wazuh agent name) and restart the backend:
+   `WAZUH_AR_HOSTS=sneha-laptop,shibin-laptop`
+
+What the script will and will not do:
+
+| Action | What happens on the laptop | Undo |
+| --- | --- | --- |
+| block_ip | firewall rules "CyberTrace block <ip>", inbound and outbound | rules removed |
+| disable_account | local account disabled, its programs stopped | account enabled |
+| anything else | refused | - |
+
+It refuses administrator and built-in accounts, and invalid IPs. After each action it writes an Application
+event (source CyberTrace) that the agent sends back. Wazuh rules 100200 (done) and 100201 (refused) in
+`lab/wazuh/local_rules.xml` turn it into an alert, and CyberTrace uses that as the post-action check: the case
+closes only when the laptop itself confirms. With no report within 45 s (`WAZUH_AR_VERIFY_SECONDS`), the case is
+escalated.
+
+Safe test: on the laptop, `net user ct_test Test-Pass-123! /add` (do not add it to Administrators: the script
+would refuse it), then add it to "Remote Desktop Users" (`net localgroup "Remote Desktop Users" ct_test /add`),
+approve "Disable account ct_test" in CyberTrace, check `net user ct_test` shows "Account active No", then click
+Undo on the case. Remove it afterwards with `net user ct_test /delete`.

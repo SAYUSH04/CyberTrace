@@ -96,6 +96,8 @@ def _event_type(alert: dict, message: str) -> tuple[str, Outcome]:
     groups = alert["rule"]["groups"]
     if is_windows(alert):
         system, data = _win(alert)
+        if system.get("providerName") == "CyberTrace":  # Day 27: the laptop's report on an action we sent
+            return "cybertrace_action_report", Outcome.SUCCESS if alert["rule"]["id"] == "100200" else Outcome.FAILURE
         event_type, outcome = WINDOWS_EVENTS.get(str(system.get("eventID", "")), ("windows_event", Outcome.UNKNOWN))
         if event_type == "group_member_added" and str(data.get("targetUserName", "")).lower() in ADMIN_GROUPS:
             event_type = "admin_group_member_added"

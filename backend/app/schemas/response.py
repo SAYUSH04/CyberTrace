@@ -28,6 +28,7 @@ class ActionResult(StrictModel):
     simulated: bool = True  # False only for real changes inside the Docker lab (Day 14)
     detail: str
     executed_at: datetime
+    executed_on: str | None = Field(default=None, description="Day 27: the laptop (Wazuh agent) a real action ran on")
     commands: list[str] = Field(default_factory=list, description="Lab: each command run and its output. "
                                 "Real machines (Day 24): the commands a person should run; none were run")
 
