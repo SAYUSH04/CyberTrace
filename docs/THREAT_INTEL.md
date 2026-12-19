@@ -7,7 +7,7 @@ The agent may only cite what these sources returned; a lookup that fails is UNKN
 | --- | --- | --- | --- |
 | MITRE ATT&CK (official STIX data) | Technique names, tactics, descriptions and MITRE's mitigations | none | Day 21 |
 | AbuseIPDB | IP reputation (abuse score, reports, usage type) | `ABUSEIPDB_API_KEY` | Day 16 |
-| VirusTotal | File hashes, IPs, domains | `VIRUSTOTAL_API_KEY` | Day 22 (planned) |
+| VirusTotal | File hashes, IPs, domains: engines that flag it, threat label, file type | `VIRUSTOTAL_API_KEY` | Day 22 |
 | AlienVault OTX, abuse.ch | Pulses, malware URLs and IOCs | keys | Day 23 (planned) |
 
 ## MITRE ATT&CK (Day 21)
@@ -32,3 +32,30 @@ pytest tests/test_attack_and_intel.py   # fails if a rule now uses a revoked or 
 ```
 
 ![ATT&CK with MITRE mitigations](screenshots/attack-mitigations.png)
+
+## VirusTotal (Day 22)
+
+Every case's evidence is searched for file hashes (sha256 in records and messages), IPs and domains
+(connection destinations). VirusTotal is asked about each real one; the answer shows how many of
+its ~70 antivirus engines flag it, the suggested threat label and the file type. It is a hint, not
+proof: 0 detections does not mean safe, and a failed lookup is shown as "lookup failed: unknown".
+
+- Never sent out: documentation IPs (203.0.113.x, 198.51.100.x, 192.0.2.x) and documentation or
+  internal domains (`.example`, `.test`, `.local`, `.internal`, `example.com`...). Scenario cases
+  use stub answers from their `threat_intel.json` (`"hashes"`, `"domains"`).
+- Free plan: 4 lookups a minute, 500 a day. CyberTrace never waits: past 4 in a minute the lookup is
+  recorded as failed ("limit reached") and the case says so. Answers are cached for a day.
+
+Set up (free key: https://www.virustotal.com/gui/join-us, then your profile, API key):
+
+```bash
+# in .env
+VIRUSTOTAL_API_KEY=your-key
+THREAT_INTEL_PROVIDER=abuseipdb,virustotal
+
+# check it (looks up the harmless EICAR antivirus test file)
+cd ~/projects/CyberTrace/backend && source ../.venv/bin/activate
+python scripts/check_virustotal.py
+```
+
+![VirusTotal on a case](screenshots/virustotal.png)

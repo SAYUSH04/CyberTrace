@@ -10,6 +10,7 @@ import type { AuditEntry, Case, NormalisedEvent } from '../types'
 const DECISION_LABELS = { approve: 'approved', reject: 'rejected', escalate: 'escalated', request_more_evidence: 'more evidence requested' } as const
 
 const CLAIM_TONE = { observation: 'info', inference: 'warn', recommendation: 'neutral' } as const
+const SOURCE_LABEL: Record<string, string> = { abuseipdb: 'AbuseIPDB live', abuseipdb_stub: 'AbuseIPDB stub', virustotal: 'VirusTotal live', virustotal_stub: 'VirusTotal stub' }
 const INTEL_TONE = { found: 'bad', not_found: 'neutral', error: 'warn' } as const
 const CHECK_TONE = { effective: 'good', not_effective: 'bad', inconclusive: 'warn', not_applicable: 'neutral' } as const
 
@@ -219,13 +220,19 @@ export function CaseDetail({ id, back }: { id: string; back: () => void }) {
               <ul className="plain">
                 {c.threat_intel.map(t => (
                   <li key={t.intel_id} id={`ev-${t.intel_id}`} className={focus === t.intel_id ? 'focus' : ''}>
-                    <code>{t.intel_id}</code> <code>{t.indicator}</code> <Tag tone={INTEL_TONE[t.status]}>{t.status === 'error' ? 'lookup failed' : t.status.replace('_', ' ')}</Tag>{' '}
-                    {t.status === 'found' && <>score {t.abuse_confidence_score}/100, {t.total_reports} reports, {t.usage_type}{t.country ? `, ${t.country}` : ''}{t.isp ? `, ${t.isp}` : ''}</>}{' '}
-                    <span className="muted">({t.source === 'abuseipdb' ? 'AbuseIPDB live' : 'stub'})</span>
+                    <code>{t.intel_id}</code> {t.indicator_type && t.indicator_type !== 'ip' && <span className="muted small">{t.indicator_type === 'sha256' ? 'file' : t.indicator_type} </span>}
+                    <code title={t.indicator}>{t.indicator.length > 24 ? `${t.indicator.slice(0, 12)}…${t.indicator.slice(-8)}` : t.indicator}</code>{' '}
+                    <Tag tone={INTEL_TONE[t.status]}>{t.status === 'error' ? 'lookup failed' : t.status.replace('_', ' ')}</Tag>{' '}
+                    {t.vt_engines != null
+                      ? <>{t.vt_malicious} of {t.vt_engines} engines say malicious{t.vt_suspicious ? `, ${t.vt_suspicious} suspicious` : ''}
+                          {t.threat_label ? `, ${t.threat_label}` : ''}{t.file_type ? `, ${t.file_type}` : ''}{t.as_owner ? `, ${t.as_owner}` : ''}</>
+                      : t.status === 'found' && t.abuse_confidence_score != null && <>score {t.abuse_confidence_score}/100, {t.total_reports} reports, {t.usage_type}{t.country ? `, ${t.country}` : ''}{t.isp ? `, ${t.isp}` : ''}</>}
+                    {t.source.startsWith('virustotal') && t.status === 'not_found' && t.vt_engines == null && <>VirusTotal has no record of it</>}{' '}
+                    <span className="muted">({SOURCE_LABEL[t.source] ?? t.source})</span>
                     {t.status === 'error' && <>{t.error}: reputation unknown, not clean</>}
                   </li>
                 ))}
-                {c.threat_intel.length === 0 && <li className="muted">No external IPs looked up.</li>}
+                {c.threat_intel.length === 0 && <li className="muted">No external IPs, file hashes or domains to look up.</li>}
               </ul>
             </section>
           </div>

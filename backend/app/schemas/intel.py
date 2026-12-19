@@ -30,5 +30,15 @@ class IntelResult(BaseModel):
     isp: str | None = None  # Day 16: real AbuseIPDB answers carry these too
     domain: str | None = None
     last_reported_at: str | None = None
+    # Day 22: what kind of indicator, and VirusTotal's answer (engines that flagged it, etc.)
+    indicator_type: str = "ip"  # ip, sha256, domain
+    vt_malicious: int | None = None  # engines that call it malicious
+    vt_suspicious: int | None = None
+    vt_engines: int | None = None  # engines that gave an answer
+    vt_reputation: int | None = None  # VirusTotal community score (negative = bad)
+    threat_label: str | None = None  # e.g. "trojan.xmrig/miner"
+    file_type: str | None = None
+    file_name: str | None = None
+    as_owner: str | None = None
     error: str | None = None
     retrieved_at: datetime
