@@ -139,3 +139,65 @@ def test_answer_without_data_is_an_error(abuseipdb):
 def test_placeholder_key_counts_as_missing():
     from app.config import Settings
     assert Settings(abuseipdb_api_key="your-abuseipdb-key").abuseipdb_api_key == ""
+
+
+# ---------- Day 21: official MITRE ATT&CK data ----------
+
+def test_every_rule_uses_a_current_mitre_technique_with_the_official_name():
+    from app.attack.catalog import catalog
+    data = catalog()
+    assert data["attack_version"] and len(data["techniques"]) > 500
+    for tid, (name, tactic) in TECHNIQUES.items():
+        assert tid not in data["retired"], f"{tid} is {data['retired'].get(tid)} in ATT&CK {data['attack_version']}"
+        official = data["techniques"][tid]
+        assert (name, tactic) == (official["full_name"], ", ".join(official["tactics"]))
+
+
+def test_matched_techniques_carry_mitre_description_and_mitigations():
+    sc = load_scenario("a_suspicious_login")
+    t = next(t for t in map_techniques(sc.alert, sc.logs) if t.technique_id == "T1110.001")
+    assert t.name == "Brute Force: Password Guessing" and t.tactic == "Credential Access"
+    assert t.description.startswith("Adversaries") and "(Citation" not in t.description
+    assert any(m.name == "Multi-factor Authentication" for m in t.mitigations)
+    assert t.attack_version
+
+
+def test_update_attack_compacts_a_stix_bundle():
+    import importlib.util
+    from pathlib import Path
+    spec = importlib.util.spec_from_file_location("update_attack", Path(__file__).parents[1] / "scripts" / "update_attack.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    ref = lambda tid: [{"source_name": "mitre-attack", "external_id": tid}]  # noqa: E731
+    bundle = {"objects": [
+        {"type": "x-mitre-collection", "id": "c", "x_mitre_version": "99.0", "modified": "2027-01-01T00:00:00Z"},
+        {"type": "x-mitre-tactic", "id": "t", "x_mitre_shortname": "credential-access", "name": "Credential Access"},
+        {"type": "attack-pattern", "id": "ap1", "name": "Brute Force", "external_references": ref("T1110"),
+         "kill_chain_phases": [{"kill_chain_name": "mitre-attack", "phase_name": "credential-access"}],
+         "description": "Adversaries may guess. (Citation: X) See [this](http://x).\n\nMore."},
+        {"type": "attack-pattern", "id": "ap2", "name": "Password Guessing", "external_references": ref("T1110.001"),
+         "kill_chain_phases": [{"kill_chain_name": "mitre-attack", "phase_name": "credential-access"}]},
+        {"type": "attack-pattern", "id": "ap3", "name": "Old", "external_references": ref("T9999"), "revoked": True},
+        {"type": "course-of-action", "id": "m1", "name": "Multi-factor Authentication", "external_references": ref("M1032")},
+        {"type": "relationship", "id": "r", "relationship_type": "mitigates", "source_ref": "m1", "target_ref": "ap2",
+         "description": "Use MFA. (Citation: Y)"},
+    ]}
+    out = mod.compact(bundle)
+    assert out["attack_version"] == "99.0" and out["retired"] == {"T9999": "revoked"}
+    assert out["techniques"]["T1110"]["description"] == "Adversaries may guess. See this."
+    sub = out["techniques"]["T1110.001"]
+    assert sub["full_name"] == "Brute Force: Password Guessing" and sub["tactics"] == ["Credential Access"]
+    assert sub["mitigations"] == [{"id": "M1032", "name": "Multi-factor Authentication", "how": "Use MFA."}]
+
+
+def test_the_agent_gets_the_techniques_and_mitre_mitigations_as_background():
+    import json
+
+    from app.agents.single.agent import AgentInput, build_prompt
+    sc = load_scenario("l_ransomware")
+    techniques = map_techniques(sc.alert, sc.logs)
+    prompt = build_prompt(AgentInput(alert=sc.alert, events=sc.logs, threat_intel=[], attack_techniques=techniques))
+    evidence = json.loads(prompt.split("<evidence>")[1].split("</evidence>")[0])
+    t1490 = next(t for t in evidence["attack_techniques"] if t["technique_id"] == "T1490")
+    assert t1490["name"] == "Inhibit System Recovery" and t1490["matched_event_ids"] == ["E1003"]
+    assert any(m.startswith("M1053") for m in t1490["mitre_mitigations"])  # Data Backup

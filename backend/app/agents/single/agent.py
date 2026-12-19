@@ -15,6 +15,7 @@ from pydantic import BaseModel, ValidationError
 
 from ...llm import LLMClient
 from ...schemas import AgentResult, AlertIn, NormalisedEvent
+from ...schemas.attack import AttackTechnique
 from ...tools.threat_intel import IntelResult
 
 SYSTEM_PROMPT = (Path(__file__).parent / "prompt.md").read_text(encoding="utf-8")
@@ -26,6 +27,7 @@ class AgentInput(BaseModel):
     events: list[NormalisedEvent]
     threat_intel: list[IntelResult]
     unavailable_sources: dict[str, str] = {}
+    attack_techniques: list[AttackTechnique] = []  # Day 21: matched by code rules, described by MITRE
 
 
 class AgentError(Exception):
@@ -58,6 +60,11 @@ def build_prompt(data: AgentInput) -> str:
     }
     if data.unavailable_sources:
         evidence["log_sources_unavailable"] = data.unavailable_sources
+    if data.attack_techniques:  # background, not evidence: the events they cite are the evidence
+        evidence["attack_techniques"] = [
+            {"technique_id": t.technique_id, "name": t.name, "tactic": t.tactic, "matched_event_ids": t.event_ids,
+             "mitre_mitigations": [f"{m.id} {m.name}" for m in t.mitigations]}
+            for t in data.attack_techniques]
     # Escape "<" so text inside a log (e.g. "</evidence>") can never close the tag early.
     body = json.dumps(evidence, indent=2).replace("<", "\\u003c")
     return (

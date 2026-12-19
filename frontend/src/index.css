@@ -77,3 +77,4 @@ tr.flash td { animation: flash 2s ease-out; }
 .metrics .tile .value { font-size: 22px; font-weight: 700; margin: 2px 0; }
 @media (max-width: 900px) { .metrics { grid-template-columns: repeat(2, 1fr); } }
 .filters { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 14px 0 8px; } .filters input { flex: 1; min-width: 220px; }
+.technique details { margin: 4px 0 8px 0; } .technique details p, .technique details ul { margin: 4px 0; }
