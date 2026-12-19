@@ -54,6 +54,10 @@ docker exec ct-lab-wazuh /var/ossec/bin/wazuh-control status
 
 `docker logs ct-lab-wazuh` shows filebeat errors about `wazuh.indexer`. They are expected: the lab runs only the manager, without the Wazuh indexer and dashboard, which would need about 8 GB more.
 
+## Wazuh agents on real laptops (Day 24)
+
+See [WAZUH_AGENTS.md](WAZUH_AGENTS.md): `python scripts/lab.py up --agents`, then install the Wazuh agent on each Windows laptop. Actions on laptops are only recommended, never run.
+
 ## A Wazuh installed somewhere else
 
 Set `WAZUH_ALERTS_FILE=/path/to/alerts.json` in `.env`, and CyberTrace reads that file instead of the lab container. Actions on hosts other than `lab-server-01` stay simulated.
