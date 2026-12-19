@@ -59,3 +59,37 @@ python scripts/check_virustotal.py
 ```
 
 ![VirusTotal on a case](screenshots/virustotal.png)
+
+## AlienVault OTX and abuse.ch (Day 23)
+
+Two more free community sources, asked about the same IPs, hashes and domains:
+
+| Provider name | Service | Answers with |
+|---|---|---|
+| `otx` | AlienVault OTX | how many threat reports ("pulses") mention it, their names, malware family, tags |
+| `abusech` | ThreatFox (IPs, domains, hashes) | malware family, confidence %, threat type, first seen |
+| `abusech` | MalwareBazaar (file hashes) | malware family (signature), file name and type, tags |
+
+Same rules as VirusTotal: only real indicators are sent, "not found" means the service has no
+record (not that it is safe), and a failed lookup is shown as unknown. Answers are cached for an hour.
+
+Set up (free keys: https://otx.alienvault.com then Settings, API key; https://auth.abuse.ch then Optional, Auth-Key):
+
+```bash
+# in .env
+OTX_API_KEY=your-otx-key
+ABUSECH_API_KEY=your-abusech-key
+THREAT_INTEL_PROVIDER=abuseipdb,virustotal,otx,abusech
+```
+
+## Is everything ready? `check_live.py`
+
+One command checks every key and service, the ATT&CK data, the Docker lab, Wazuh and the live monitor:
+
+```bash
+cd ~/projects/CyberTrace/backend && source ../.venv/bin/activate
+python scripts/check_live.py            # add --gemini to also make one real Gemini call
+```
+
+Each line says OK, MISSING (no key or not started, with where to get it) or FAILED (the key or
+service has a problem, with the error). It uses one lookup of each free quota.
