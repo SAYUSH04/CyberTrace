@@ -47,6 +47,10 @@ export interface IntelResult {
   abuse_confidence_score: number | null; total_reports: number | null
   country: string | null; usage_type: string | null; error: string | null; retrieved_at: string
   isp?: string | null; domain?: string | null; last_reported_at?: string | null
+  // Day 22: VirusTotal
+  indicator_type?: 'ip' | 'sha256' | 'domain'; vt_malicious?: number | null; vt_suspicious?: number | null
+  vt_engines?: number | null; vt_reputation?: number | null; threat_label?: string | null
+  file_type?: string | null; file_name?: string | null; as_owner?: string | null
 }
 
 // Day 16: ATT&CK technique matched by a code rule

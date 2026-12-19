@@ -41,7 +41,7 @@ from ..schemas import (
     EvidenceCheck,
     ReportVersion,
 )
-from ..tools.threat_intel import lookup_ips
+from ..tools.threat_intel import SHA256_RE, is_external_ip, lookup_indicators
 
 LLMForCase = Callable[[Case], LLMClient]
 
@@ -63,6 +63,23 @@ def _external_ips(case: Case, events) -> list[str]:
     return [ip for ip in ips if ip]
 
 
+def _hashes_and_domains(case: Case, events) -> tuple[list[str], list[str]]:
+    """Day 22: file hashes and domains in the evidence, for VirusTotal."""
+    hashes, domains = [], []
+    for raw in [case.alert.raw or {}, *((e.raw or {}) for e in events)]:
+        for k in ("sha256", "file_hash"):
+            if isinstance(raw.get(k), str):
+                hashes.append(raw[k])
+        if isinstance(raw.get("domain"), str):
+            domains.append(raw["domain"])
+    for e in events:
+        hashes += SHA256_RE.findall((e.message or "").lower())
+        host = (e.destination or "").rsplit(":", 1)[0]
+        if host and not is_external_ip(host) and any(c.isalpha() for c in host) and "." in host:
+            domains.append(host)
+    return hashes, domains
+
+
 def analyse_case(session: Session, case: Case, llm_for_case: LLMForCase,
                  reviewer_request: str | None = None) -> Case:
     case = repo.update_case(session, case.model_copy(update={"error": None}), CaseStatus.ANALYSING)
@@ -73,10 +90,11 @@ def analyse_case(session: Session, case: Case, llm_for_case: LLMForCase,
         return _fail(session, case, "the log search failed, so related events are unknown")
     events = repo.get_case_events(session, case.case_id)
 
-    intel = lookup_ips(_external_ips(case, events), case.log_source)
+    hashes, domains = _hashes_and_domains(case, events)
+    intel = lookup_indicators(_external_ips(case, events), hashes, domains, case.log_source)
     repo.add_audit(session, case.case_id, "threat_intel",
-                   f"Looked up {len(intel)} external IPs: " +
-                   (", ".join(f"{t.indicator} {t.status.value}" for t in intel) or "none"),
+                   f"Looked up {len(intel)} indicators: " +
+                   (", ".join(f"{t.indicator[:20]} {t.source} {t.status.value}" for t in intel) or "none"),
                    data={"results": [t.model_dump(mode="json") for t in intel]})
     # Day 16: ATT&CK techniques by fixed rules (code, not the LLM), each tied to its events
     techniques = map_techniques(case.alert, events)

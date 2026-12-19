@@ -75,7 +75,7 @@ Run these from the `backend` folder:
 
 ```bash
 cd backend
-pytest                              # expected: 324 passed
+pytest                              # expected: 327 passed
 ruff check .                        # expected: All checks passed!
 python scripts/check_scenarios.py   # expected: OK    a_suspicious_login: 12 events, 3 post-action events
 python scripts/check_gemini.py      # expected: OK  model=... and a small JSON answer
@@ -242,7 +242,8 @@ and re-analyses it. See [docs/LIVE.md](docs/LIVE.md).
 ## Real threat intelligence (Day 21+)
 
 Techniques on each case now carry MITRE's official name, tactics, description and mitigations from the
-ATT&CK STIX data (refresh with `python scripts/update_attack.py`). See [docs/THREAT_INTEL.md](docs/THREAT_INTEL.md).
+ATT&CK STIX data (refresh with `python scripts/update_attack.py`). File hashes, IPs and domains are looked up in
+VirusTotal (Day 22, `VIRUSTOTAL_API_KEY`). See [docs/THREAT_INTEL.md](docs/THREAT_INTEL.md).
 
 ## Fill the dashboard with varied cases (Day 20)
 

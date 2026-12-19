@@ -1,5 +1,5 @@
 {
-  "note": "203.0.113.81 unknown; 198.51.100.90 is a known pool.",
+  "note": "203.0.113.81 unknown; 198.51.100.90 is a known pool. Day 22: the xmrig hash is known to VirusTotal (stub answer).",
   "ips": {
     "198.51.100.90": {
       "abuse_confidence_score": 76,
@@ -8,5 +8,16 @@
       "usage_type": "Mining pool"
     }
   },
-  "force_error": {}
+  "force_error": {},
+  "hashes": {
+    "5f2d8c1a9b7e3d4c6a1f0e9d8c7b6a5f4e3d2c1b0a9f8e7d6c5b4a3f2e1d0c9b": {
+      "source": "virustotal_stub",
+      "vt_malicious": 41,
+      "vt_suspicious": 2,
+      "vt_engines": 72,
+      "threat_label": "miner.xmrig/coinminer",
+      "file_type": "ELF",
+      "file_name": "xmrig"
+    }
+  }
 }

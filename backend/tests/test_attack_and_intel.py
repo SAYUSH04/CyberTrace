@@ -10,7 +10,7 @@ from app.attack.mapping import RULES, TECHNIQUES
 from app.config import settings
 from app.scenarios import list_scenarios, load_scenario
 from app.tools import threat_intel
-from app.tools.threat_intel import lookup_ips
+from app.tools.threat_intel import IntelStatus, lookup_ips
 
 EXPECTED = {
     "a_suspicious_login": {"T1110.001", "T1078", "T1059.001", "T1087.001"},
@@ -201,3 +201,80 @@ def test_the_agent_gets_the_techniques_and_mitre_mitigations_as_background():
     t1490 = next(t for t in evidence["attack_techniques"] if t["technique_id"] == "T1490")
     assert t1490["name"] == "Inhibit System Recovery" and t1490["matched_event_ids"] == ["E1003"]
     assert any(m.startswith("M1053") for m in t1490["mitre_mitigations"])  # Data Backup
+
+
+# ---------- Day 22: VirusTotal ----------
+
+HASH = "a" * 64
+
+
+def vt_body(malicious, engines=70, **attrs):
+    stats = {"malicious": malicious, "suspicious": 0, "harmless": 0, "undetected": engines - malicious}
+    return {"data": {"attributes": {"last_analysis_stats": stats, "reputation": -5, **attrs}}}
+
+
+@pytest.fixture
+def vt(monkeypatch):
+    calls = []
+    answers = {}
+
+    def fake_fetch(url, headers, timeout):
+        calls.append(url)
+        assert headers["x-apikey"] == "test-key"
+        answer = answers[url.rsplit("/", 1)[-1]]
+        if isinstance(answer, int):
+            raise urllib.error.HTTPError(url, answer, "err", {}, io.BytesIO(b"{}"))
+        return answer
+    monkeypatch.setattr(threat_intel, "_fetch", fake_fetch)
+    monkeypatch.setattr(settings, "virustotal_api_key", "test-key")
+    monkeypatch.setattr(settings, "threat_intel_provider", "virustotal")
+    monkeypatch.setattr(settings, "virustotal_requests_per_minute", 100)
+    threat_intel._vt_cache.clear()
+    threat_intel._vt_calls.clear()
+    return answers, calls
+
+
+def test_virustotal_hash_ip_and_domain(vt):
+    answers, calls = vt
+    answers[HASH] = vt_body(41, 72, popular_threat_classification={"suggested_threat_label": "miner.xmrig/coinminer"},
+                            type_description="ELF", meaningful_name="xmrig")
+    answers["8.8.8.8"] = vt_body(0, as_owner="GOOGLE", country="US")
+    answers["evil-pool.net"] = 404
+    results = threat_intel.lookup_indicators(["8.8.8.8", "203.0.113.5"], [HASH.upper()], ["evil-pool.net", "x.example"],
+                                             "none")
+    by = {r.indicator: r for r in results}
+    assert [r.intel_id for r in results] == ["T1", "T2", "T3", "T4", "T5"]
+    assert [(r.indicator, r.source) for r in results[:3]] == [("8.8.8.8", "abuseipdb_stub"), ("203.0.113.5", "abuseipdb_stub"), ("8.8.8.8", "virustotal")]  # IPs first
+    vt_ip = next(r for r in results if r.source == "virustotal" and r.indicator == "8.8.8.8")
+    assert vt_ip.status == IntelStatus.NOT_FOUND and vt_ip.vt_engines == 70 and vt_ip.as_owner == "GOOGLE"
+    h = by[HASH]
+    assert (h.status, h.indicator_type, h.vt_malicious, h.vt_engines) == (IntelStatus.FOUND, "sha256", 41, 72)
+    assert h.threat_label == "miner.xmrig/coinminer" and h.file_type == "ELF"
+    assert by["evil-pool.net"].status == IntelStatus.NOT_FOUND and by["evil-pool.net"].vt_engines is None
+    assert "x.example" not in by  # documentation domains are never sent out
+    assert not any("203.0.113.5" in c for c in calls)  # nor documentation IPs
+    threat_intel.lookup_indicators([], [HASH], [], "none")
+    assert sum(HASH in c for c in calls) == 1  # cached
+
+
+def test_virustotal_failures_are_unknown_not_clean(vt, monkeypatch):
+    answers, calls = vt
+    answers[HASH] = 429
+    [r] = threat_intel.lookup_indicators([], [HASH], [], "none")
+    assert r.status == IntelStatus.ERROR and "quota" in r.error
+    monkeypatch.setattr(settings, "virustotal_requests_per_minute", 1)
+    threat_intel._vt_calls.clear()
+    answers["b" * 64] = vt_body(0)
+    threat_intel.lookup_indicators([], ["b" * 64], [], "none")
+    [r] = threat_intel.lookup_indicators([], ["c" * 64], [], "none")
+    assert r.status == IntelStatus.ERROR and "4 lookups a minute" not in r.error and "a minute reached" in r.error
+    monkeypatch.setattr(settings, "virustotal_api_key", "")
+    [r] = threat_intel.lookup_indicators([], ["d" * 64], [], "none")
+    assert r.status == IntelStatus.ERROR and "VIRUSTOTAL_API_KEY" in r.error
+
+
+def test_scenario_hash_gets_the_stub_virustotal_answer_in_a_case(client):
+    case = client.post("/api/scenarios/i_cryptominer/submit").json()
+    h = next(t for t in case["threat_intel"] if t["indicator_type"] == "sha256")
+    assert h["source"] == "virustotal_stub" and h["vt_malicious"] == 41 and h["intel_id"] == "T3"
+    assert case["evidence_check"]["valid"]
