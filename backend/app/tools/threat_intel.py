@@ -167,6 +167,33 @@ def _vt_result(intel_id: str, kind: str, value: str, now: datetime) -> IntelResu
                        status=IntelStatus.FOUND if flagged else IntelStatus.NOT_FOUND, retrieved_at=now, **fields)
 
 
+FEED_ORDER = {"ip": ["virustotal", "otx", "abusech"],
+              "sha256": ["virustotal", "otx", "abusech"],
+              "domain": ["virustotal", "otx", "abusech"]}
+FEED_SOURCE = {"otx": "alienvault_otx"}
+
+
+def _feed_result(provider: str, intel_id: str, kind: str, value: str, now: datetime) -> IntelResult:
+    """One result from VirusTotal, OTX or abuse.ch (hashes: MalwareBazaar; IPs/domains: ThreatFox)."""
+    if provider == "virustotal":
+        return _vt_result(intel_id, kind, value, now)
+    from . import feeds
+
+    source = FEED_SOURCE.get(provider) or ("malwarebazaar" if kind == "sha256" else "threatfox")
+    lookup = {"otx": feeds.otx, "malwarebazaar": feeds.malwarebazaar, "threatfox": feeds.threatfox}[
+        provider if provider == "otx" else source]
+    try:
+        fields = lookup(kind, value)
+    except feeds.LookupFailed as exc:
+        return IntelResult(intel_id=intel_id, indicator=value, indicator_type=kind, status=IntelStatus.ERROR,
+                           source=source, error=str(exc), retrieved_at=now)
+    if not fields or (provider == "otx" and not fields.get("otx_pulses")):
+        return IntelResult(intel_id=intel_id, indicator=value, indicator_type=kind, status=IntelStatus.NOT_FOUND,
+                           source=source, retrieved_at=now, **(fields or {}))
+    return IntelResult(intel_id=intel_id, indicator=value, indicator_type=kind, status=IntelStatus.FOUND,
+                       source=source, retrieved_at=now, **{k: v for k, v in fields.items() if v is not None})
+
+
 def lookup_ips(ips: list[str], scenario: str, base: Path | None = None) -> list[IntelResult]:
     """Look up each distinct external IP once. Internal IPs are skipped."""
     return lookup_indicators(ips, [], [], scenario, base)
@@ -217,22 +244,21 @@ def lookup_indicators(ips: list[str], hashes: list[str], domains: list[str], sce
         if not is_documentation_ip(ip):
             real_ips.append(ip)
 
-    vt = "virustotal" in use
-    if vt:
-        for ip in real_ips:
-            results.append(_vt_result(next_id(), "ip", ip, datetime.now(UTC)))
-    for h in dict.fromkeys(h.lower() for h in hashes if SHA256_RE.fullmatch(h.lower())):
-        found = stub(h, "sha256", "hashes")
-        if found:
-            results.append(found)
-        elif vt:
-            results.append(_vt_result(next_id(), "sha256", h, datetime.now(UTC)))
-    for d in dict.fromkeys(d.lower().rstrip(".") for d in domains if DOMAIN_RE.match(d.lower().rstrip("."))):
-        found = stub(d, "domain", "domains")
-        if found:
-            results.append(found)
-        elif vt and not is_documentation_domain(d):
-            results.append(_vt_result(next_id(), "domain", d, datetime.now(UTC)))
+    # Day 22-23: VirusTotal, AlienVault OTX and abuse.ch for real IPs, file hashes and domains
+    clean_hashes = list(dict.fromkeys(h.lower() for h in hashes if SHA256_RE.fullmatch(h.lower())))
+    clean_domains = list(dict.fromkeys(d.lower().rstrip(".") for d in domains if DOMAIN_RE.match(d.lower().rstrip("."))))
+    for kind, values in (("ip", real_ips), ("sha256", clean_hashes), ("domain", clean_domains)):
+        for value in values:
+            if kind != "ip":
+                found = stub(value, kind, "hashes" if kind == "sha256" else "domains")
+                if found:
+                    results.append(found)
+                    continue
+                if kind == "domain" and is_documentation_domain(value):
+                    continue
+            for provider in FEED_ORDER[kind]:
+                if provider in use:
+                    results.append(_feed_result(provider, next_id(), kind, value, datetime.now(UTC)))
     return results
 
 
