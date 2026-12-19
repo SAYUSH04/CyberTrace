@@ -36,3 +36,27 @@ Runs every scenario through the whole pipeline several times (10 s apart to stay
 
 It also counts which rules the first answers broke most, which tells us what to fix in the prompt.
 The same scenario can give different answers each run, so use `--repeat 3` or more before drawing conclusions.
+
+## 3. Real cases and the project report (Day 25)
+
+The dashboard's **Evaluation** page (and `GET /api/evaluation`) measures every case in the database,
+including Docker lab and Wazuh cases, where there is no answer key:
+
+| Metric | Meaning |
+| --- | --- |
+| Hallucination rate | First AI answers that failed the evidence check (at least one claim not backed by a record) |
+| Unsupported claims | Claims flagged by the check / all claims, in first answers |
+| Passed after one retry | Reports that pass after the automatic retry |
+| Evidence coverage | Claims citing at least one record |
+| Reviewer agreed | Approved / (approved + rejected): on real cases the human reviewer is the judge |
+| Actions effective | Approved actions whose post-action check found the activity stopped |
+| Response time | Detect, analyse, decide, contain (median and worst), next to a human baseline |
+
+Scenario runs add accuracy against the answer key: severity, action and target, key evidence cited.
+
+The human baseline is not invented: time a team member doing the same lab attack by hand and put the
+seconds in `.env` (`HUMAN_ANALYSE_SECONDS`, `HUMAN_CONTAIN_SECONDS`, `HUMAN_BASELINE_NOTE`).
+
+```bash
+python scripts/evaluate.py report     # writes evaluation/results/<date>-report.md: paste it into the report
+```

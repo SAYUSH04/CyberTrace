@@ -65,6 +65,10 @@ class Settings(BaseSettings):
 
     # Day 17: Wazuh SIEM. By default the lab's Wazuh container is read with docker exec;
     # set WAZUH_ALERTS_FILE to read an alerts.json file instead (a Wazuh installed elsewhere).
+    # Day 25: a human baseline for the evaluation, measured by the team on the same lab attack (seconds)
+    human_analyse_seconds: float | None = None
+    human_contain_seconds: float | None = None
+    human_baseline_note: str = ""
     wazuh_container: str = "ct-lab-wazuh"
     wazuh_alerts_file: str = ""
     wazuh_min_level: int = 10  # Wazuh alerts at or above this level open a case

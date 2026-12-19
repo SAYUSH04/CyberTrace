@@ -2,8 +2,10 @@ import { useCallback, useEffect, useState } from 'react'
 import { type LiveEvent, useLiveConnection, useLiveEvents } from './live'
 import { CaseDetail } from './pages/CaseDetail'
 import { CaseList } from './pages/CaseList'
+import { EvaluationPage } from './pages/EvaluationPage'
 
-// Tiny hash router: #/ is the case list, #/cases/<id> is one case.
+// Tiny hash router: #/ is the case list, #/cases/<id> is one case, #/evaluation the numbers.
+const currentPage = () => (window.location.hash.startsWith('#/evaluation') ? 'evaluation' : 'cases')
 function currentCaseId(): string | null {
   const m = window.location.hash.match(/^#\/cases\/(.+)$/)
   return m ? decodeURIComponent(m[1]) : null
@@ -11,6 +13,7 @@ function currentCaseId(): string | null {
 
 export default function App() {
   const [caseId, setCaseId] = useState(currentCaseId())
+  const [page, setPage] = useState(currentPage())
   const live = useLiveConnection()
   const [notices, setNotices] = useState<{ key: number; id: string; text: string }[]>([])
 
@@ -26,7 +29,7 @@ export default function App() {
   }, []))
 
   useEffect(() => {
-    const onHash = () => { setCaseId(currentCaseId()); window.scrollTo(0, 0) }
+    const onHash = () => { setCaseId(currentCaseId()); setPage(currentPage()); window.scrollTo(0, 0) }
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
@@ -35,13 +38,17 @@ export default function App() {
     <>
       <header>
         <a href="#/" className="brand">CyberTrace</a>
+        <nav className="tabs">
+          <a href="#/" className={page === 'cases' ? 'on' : ''}>Cases</a>
+          <a href="#/evaluation" className={page === 'evaluation' ? 'on' : ''}>Evaluation</a>
+        </nav>
         <span className="muted">AI investigation with human approval &middot; single agent · simulated scenarios and a real Docker lab</span>
         <span className="live muted" title="Live updates from the backend">
           <span className={`dot ${live ? 'on' : ''}`} /> {live ? 'Live' : 'Not live (reconnecting)'}
         </span>
       </header>
       <main>
-        {caseId
+        {page === 'evaluation' ? <EvaluationPage /> : caseId
           ? <CaseDetail id={caseId} back={() => { window.location.hash = '#/' }} />
           : <CaseList open={id => { window.location.hash = `#/cases/${id}` }} />}
       </main>
