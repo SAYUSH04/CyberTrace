@@ -19,11 +19,11 @@ def test_valid_answer_on_first_try():
 
 def test_invalid_answer_is_retried_with_the_errors():
     broken = canned_output()
-    broken["claims"][0]["evidence_event_ids"] = []  # observation without evidence
+    broken["severity"] = "apocalyptic"  # not a valid severity (an uncited observation is now repaired instead)
     llm = FakeLLM([json.dumps(broken), json.dumps(canned_output())])
     run = run_agent(llm, scenario_input())
     assert len(run.attempts) == 2
-    assert run.attempts[0].error and "must cite at least one event ID" in run.attempts[0].error
+    assert run.attempts[0].error and "severity" in run.attempts[0].error
     assert "previous answer was invalid" in llm.calls[1]["prompt"]
 
 
@@ -56,3 +56,19 @@ def test_log_text_cannot_close_the_evidence_tag():
     prompt = build_prompt(data)
     assert prompt.count("</evidence>") == 1
     assert prompt.rstrip().endswith("</evidence>")
+
+
+def test_uncited_observation_becomes_an_inference_without_asking_again():
+    """Day 13: 7 of 51 live runs ended with no report because of this one mistake."""
+    import json
+
+    from app.config import settings
+
+    data = json.loads((settings.scenarios_dir / "a_suspicious_login" / "fake_agent_output.json").read_text(
+        encoding="utf-8"))
+    data["claims"][0]["claim_type"] = "observation"
+    data["claims"][0]["evidence_event_ids"] = []
+    llm = FakeLLM([json.dumps(data)])
+    run = run_agent(llm, scenario_input())
+    assert run.result.claims[0].claim_type.value == "inference"
+    assert len(run.attempts) == 1 and "repaired" in run.attempts[0].error

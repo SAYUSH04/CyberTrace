@@ -37,6 +37,10 @@
     {
       "action_type": "escalate_to_analyst",
       "target": null
+    },
+    {
+      "action_type": "reset_password",
+      "target": "user01"
     }
   ],
   "post_action_expectation": "After block_ip on 203.0.113.10, E201 and E202 show denied connections, so the block is working.",

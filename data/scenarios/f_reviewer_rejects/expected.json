@@ -29,6 +29,10 @@
     {
       "action_type": "no_action",
       "target": null
+    },
+    {
+      "action_type": "reset_password",
+      "target": "user02"
     }
   ],
   "must_have_contradicting_evidence": true,

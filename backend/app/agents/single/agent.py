@@ -19,7 +19,7 @@ from ...schemas.attack import AttackTechnique
 from ...tools.threat_intel import IntelResult
 
 SYSTEM_PROMPT = (Path(__file__).parent / "prompt.md").read_text(encoding="utf-8")
-MAX_ATTEMPTS = 3  # Day 13: 2 left 5 of 51 live runs with no report
+MAX_ATTEMPTS = 3
 
 
 class AgentInput(BaseModel):
@@ -77,6 +77,24 @@ def _short_errors(exc: ValidationError) -> str:
     return "; ".join(f"{'.'.join(map(str, e['loc'])) or 'root'}: {e['msg']}" for e in exc.errors()[:10])
 
 
+def _repair_uncited_observations(raw: str) -> tuple[AgentResult, str] | None:
+    """Day 13: Gemini often labels an uncited sentence an "observation", and asking again rarely helps
+    (7 of 51 live runs ended with no report). A sentence no record supports is not a fact, so call it an
+    inference instead and say so in the audit log. Any other problem still needs a new answer."""
+    try:
+        data = json.loads(raw)
+        changed = [c["claim_id"] for c in data["claims"]
+                   if c.get("claim_type") == "observation" and not c.get("evidence_event_ids")]
+        for c in data["claims"]:
+            if c["claim_id"] in changed:
+                c["claim_type"] = "inference"
+        if not changed:
+            return None
+        return AgentResult.model_validate(data), f"repaired: {', '.join(changed)} cited nothing, so now an inference"
+    except (ValueError, KeyError, TypeError, ValidationError):
+        return None
+
+
 def run_agent(llm: LLMClient, data: AgentInput, feedback: str | None = None,
               reviewer_request: str | None = None) -> AgentRun:
     """feedback: problems found in an earlier answer (e.g. by the evidence check), sent back to the model.
@@ -99,6 +117,10 @@ def run_agent(llm: LLMClient, data: AgentInput, feedback: str | None = None,
         try:
             result = AgentResult.model_validate_json(raw)
         except ValidationError as exc:
+            repaired = _repair_uncited_observations(raw)
+            if repaired:
+                attempts.append(Attempt(raw_output=raw, error=repaired[1]))
+                return AgentRun(result=repaired[0], model=llm.model_name, attempts=attempts)
             errors = _short_errors(exc)
             attempts.append(Attempt(raw_output=raw, error=errors))
             prompt = (
