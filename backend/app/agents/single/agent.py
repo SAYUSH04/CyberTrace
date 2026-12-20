@@ -19,7 +19,7 @@ from ...schemas.attack import AttackTechnique
 from ...tools.threat_intel import IntelResult
 
 SYSTEM_PROMPT = (Path(__file__).parent / "prompt.md").read_text(encoding="utf-8")
-MAX_ATTEMPTS = 2
+MAX_ATTEMPTS = 3  # Day 13: 2 left 5 of 51 live runs with no report
 
 
 class AgentInput(BaseModel):

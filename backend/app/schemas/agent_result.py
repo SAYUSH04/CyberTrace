@@ -28,14 +28,17 @@ class Confidence(str, Enum):
 class Claim(StrictModel):
     claim_id: str = Field(min_length=1, description="e.g. C1")
     statement: str = Field(min_length=1)
-    claim_type: ClaimType
+    claim_type: ClaimType = Field(description="observation = seen in a cited record (needs evidence_event_ids); "
+                                  "inference = a conclusion; recommendation = what to do")
     evidence_event_ids: list[str] = Field(default_factory=list, description="Events that support the claim")
     contradicting_event_ids: list[str] = Field(default_factory=list, description="Events that weaken it")
 
     @model_validator(mode="after")
     def _observations_need_evidence(self) -> "Claim":
         if self.claim_type == ClaimType.OBSERVATION and not self.evidence_event_ids:
-            raise ValueError(f"observation {self.claim_id} must cite at least one event ID")
+            # Day 13: say how to fix it; the first live evaluation lost 5 runs to this error.
+            raise ValueError(f"observation {self.claim_id} must cite at least one event ID: add the IDs of the "
+                             "records that show it, or make it an inference, or move missing information to unknowns")
         return self
 
 

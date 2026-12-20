@@ -131,6 +131,10 @@ def summarise(runs: list[Run]) -> dict:
     rules = Counter(_rule(p) for r in answered for p in r.first_problems)
     models = Counter(r.model for r in answered if r.model)
     errors = Counter(r.error for r in runs if r.error)
+    # Day 13: which expectation checks fail most, and which actions were not acceptable (scenario: action)
+    failed = Counter(f.split(":", 1)[0] for r in runs for f in r.failed_checks)
+    wrong_actions = Counter(f"{r.scenario}: {f.split(':', 1)[1].strip()}" for r in runs for f in r.failed_checks
+                            if f.startswith("action acceptable:"))
     def accuracy(attr: str) -> dict:
         judged = [getattr(r, attr) for r in runs if getattr(r, attr) is not None]
         return {"correct": sum(judged), "judged": len(judged)}
@@ -153,6 +157,8 @@ def summarise(runs: list[Run]) -> dict:
         "models": dict(models),
         "problem_rules": dict(rules.most_common()),
         "errors": dict(errors.most_common()),
+        "failed_checks": dict(failed.most_common()),
+        "wrong_actions": dict(wrong_actions.most_common()),
         "by_scenario": by_scenario,
     }
 
@@ -190,6 +196,12 @@ def to_markdown(s: dict, title: str) -> str:
     if s.get("errors"):  # 20 Dec: say WHY runs had no report, instead of only counting them
         lines += ["", "Why runs ended with no report:", "", "| Error | Runs |", "| --- | --- |"]
         lines += [f"| {e.replace('|', '/')} | {n} |" for e, n in s["errors"].items()]
+    if s.get("failed_checks"):
+        lines += ["", "Expectation checks that failed:", "", "| Check | Runs |", "| --- | --- |"]
+        lines += [f"| {c} | {n} |" for c, n in s["failed_checks"].items()]
+    if s.get("wrong_actions"):
+        lines += ["", "Actions that were not acceptable:", "", "| Scenario: proposed action | Runs |", "| --- | --- |"]
+        lines += [f"| {a.replace('|', '/')} | {n} |" for a, n in s["wrong_actions"].items()]
     if s["problem_rules"]:
         lines += ["", "Problems found in first answers:", "", "| Rule broken | Times |", "| --- | --- |"]
         lines += [f"| {rule} | {n} |" for rule, n in s["problem_rules"].items()]

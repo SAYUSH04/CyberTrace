@@ -27,11 +27,11 @@ def test_invalid_answer_is_retried_with_the_errors():
     assert "previous answer was invalid" in llm.calls[1]["prompt"]
 
 
-def test_gives_up_after_two_invalid_answers():
-    llm = FakeLLM(["not json", '{"summary": "half an answer"}'])
+def test_gives_up_after_three_invalid_answers():
+    llm = FakeLLM(["not json", '{"summary": "half an answer"}', "still not json"])
     with pytest.raises(AgentError) as info:
         run_agent(llm, scenario_input())
-    assert len(info.value.attempts) == 2
+    assert len(info.value.attempts) == 3  # Day 13: was 2, which lost 5 of 51 live runs
 
 
 def test_prompt_wraps_evidence_and_includes_intel_failure():
