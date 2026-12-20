@@ -18,7 +18,7 @@ export function HealthPage() {
   const groups = h ? [...new Set(h.checks.map(c => c.group))] : []
   return (
     <>
-      <div className="toolbar"><h1>System health</h1>
+      <div className="page-head"><h1>System health</h1>
         <button onClick={() => load(true)} disabled={busy}>{busy ? 'Checking…' : 'Test every service now'}</button></div>
       <p className="muted">Whether CyberTrace is running on real data in real time. "Test every service" asks each threat-intel
         service about one harmless indicator (one lookup of each free quota).</p>

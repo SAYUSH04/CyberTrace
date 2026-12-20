@@ -65,7 +65,7 @@ export function CaseList({ open }: { open: (id: string) => void }) {
 
   return (
     <>
-      <section className="card toolbar">
+      <section className="page-head">
         <div>
           <h1>Cases</h1>
           <p className="muted">{cases ? `${cases.length} case${cases.length === 1 ? "" : "s"}, ${waiting} waiting for review` : 'Loading...'}</p>
@@ -104,16 +104,16 @@ export function CaseList({ open }: { open: (id: string) => void }) {
           </thead>
           <tbody>
             {shown.map(c => (
-              <tr key={c.case_id} onClick={() => open(c.case_id)} className={[c.status === 'NEEDS_REVIEW' ? 'attention' : '', changed.has(c.case_id) ? 'flash' : ''].join(' ')}>
-                <td><a href={`#/cases/${c.case_id}`}>{c.case_id}</a></td>
+              <tr key={c.case_id} onClick={() => open(c.case_id)} className={[`sev-row sev-${c.severity}`, c.status === 'NEEDS_REVIEW' ? 'attention' : '', changed.has(c.case_id) ? 'flash' : ''].join(' ')}>
+                <td className="nowrap"><a className="mono" href={`#/cases/${c.case_id}`}>{c.case_id}</a></td>
                 <td><StatusBadge status={c.status} /></td>
                 <td><SeverityBadge severity={c.severity} /></td>
-                <td>{c.rule_name}</td>
+                <td className="strong">{c.rule_name}</td>
                 <td>{c.user ?? '-'}</td>
                 <td>{c.host ?? '-'}</td>
                 <td><code>{c.source_ip ?? '-'}</code></td>
                 <td>{c.response ? <code>{c.response}</code> : '-'}{c.outcome && <div className="muted small">{c.outcome}</div>}</td>
-                <td>{formatTime(c.created_at)}</td>
+                <td className="nowrap mono muted" title={formatTime(c.created_at)}>{formatTime(c.created_at).slice(5)}</td>
               </tr>
             ))}
           </tbody>

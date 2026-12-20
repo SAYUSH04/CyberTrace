@@ -5,6 +5,7 @@ import { ApprovalPanel } from '../components/ApprovalPanel'
 import { canUndo, RollbackPanel } from '../components/RollbackPanel'
 import { AttackTimeline } from '../components/AttackTimeline'
 import { SeverityBadge, StatusBadge, Tag } from '../components/Badge'
+import { Icon } from '../components/Icons'
 import { ACTION_LABELS, formatTime } from '../format'
 import type { AuditEntry, Case, NormalisedEvent } from '../types'
 
@@ -60,9 +61,9 @@ export function CaseDetail({ id, back }: { id: string; back: () => void }) {
 
   return (
     <>
-      <div className="buttons"><button className="secondary" onClick={back}>&larr; All cases</button>
-        <a className="button-link" href={`#/cases/${c.case_id}/report`}>Incident report (print / PDF)</a></div>
-      <section className="card">
+      <div className="buttons"><button className="secondary" onClick={back}>{Icon.back(16)} All cases</button>
+        <a className="button-link" href={`#/cases/${c.case_id}/report`}>{Icon.report(16)} Incident report (print / PDF)</a></div>
+      <section className={`card case-hero sev-row sev-${r?.severity ?? c.alert.severity}`}>
         <div className="title-row">
           <h1>{c.case_id}</h1>
           <StatusBadge status={c.status} />
