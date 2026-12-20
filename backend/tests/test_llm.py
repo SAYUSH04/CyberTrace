@@ -230,3 +230,15 @@ def test_live_summary_says_why_runs_failed():
     s = live.summarise([run, run])
     assert s["errors"] == {run.error: 2}
     assert "401 UNAUTHENTICATED | 2" in live.to_markdown(s, "t")
+
+
+def test_live_summary_lists_failed_checks_and_wrong_actions():
+    from app.evaluation import live
+
+    run = live.Run(scenario="l_ransomware", attempt=1, model="m", seconds=1, status="CLOSED", expectations_met=False,
+                   first_valid=True, final_valid=True,
+                   failed_checks=["action acceptable: kill_process encrypt.exe", "final status: CLOSED"])
+    s = live.summarise([run])
+    assert s["failed_checks"] == {"action acceptable": 1, "final status": 1}
+    assert s["wrong_actions"] == {"l_ransomware: kill_process encrypt.exe": 1}
+    assert "l_ransomware: kill_process encrypt.exe | 1" in live.to_markdown(s, "t")

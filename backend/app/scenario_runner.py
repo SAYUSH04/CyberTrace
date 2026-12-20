@@ -57,8 +57,16 @@ def run_scenario(client: TestClient, name: str) -> ScenarioReport:
     cited = set(case["evidence_check"]["cited_event_ids"])
     must = set(expected.get("must_cite_event_ids", []))
     report.add("cites the key evidence", must <= cited, f"missing {sorted(must - cited)}" if must - cited else "")
-    noise = set(expected.get("must_not_cite_as_evidence", [])) & cited
-    report.add("does not cite noise", not noise, f"cited {sorted(noise)}" if noise else "")
+    # Day 13: a claim that names a noise event to say it is unrelated is good analysis, not a mistake.
+    # Noise counts only when it is used in the incident's story: the timeline, or a claim that also
+    # cites key evidence.
+    noise_ids = set(expected.get("must_not_cite_as_evidence", []))
+    story = {e["event_id"] for e in result["timeline"]}
+    for c in result["claims"]:
+        if set(c["evidence_event_ids"]) & must:
+            story |= set(c["evidence_event_ids"])
+    noise = noise_ids & story
+    report.add("does not cite noise", not noise, f"used {sorted(noise)} as evidence" if noise else "")
     sev_ok = expected.get("acceptable_severity")
     if sev_ok:
         report.add("severity acceptable", result["severity"] in sev_ok, result["severity"])
@@ -104,6 +112,16 @@ def run_scenario(client: TestClient, name: str) -> ScenarioReport:
             report.add("agent re-ran with the reviewer's question", runs == 2, f"{runs} agent runs")
 
     report.final_status = case["status"]
+    acceptable = expected.get("acceptable_actions") or []
+    if review and review["decision"] == "approve" and acceptable and action != acceptable[0]:
+        # Day 13: the final state in expected.json is written for the first acceptable action. Another
+        # acceptable action ends differently (an approved escalation stays ESCALATED, and the post-action
+        # logs only show the effect of the first action), so check only that it ended sensibly.
+        want = {"escalate_to_analyst": ["ESCALATED"], "no_action": ["CLOSED"]}.get(
+            action["action_type"], ["CLOSED", "ESCALATED"])
+        report.add("final status", case["status"] in want, f"{case['status']} (expected {' or '.join(want)} "
+                   f"after {action['action_type']})")
+        return report
     if "final_status" in expected:
         report.add("final status", case["status"] == expected["final_status"],
                    f"{case['status']} (expected {expected['final_status']})")
