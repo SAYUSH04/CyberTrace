@@ -68,17 +68,12 @@ def _gemini(real_call: bool) -> list[dict]:
         return [*out, _r("Gemini key", "MISSING", "no GEMINI_API_KEY (free key: https://aistudio.google.com/apikey)", "AI")]
     if not real_call:
         return [*out, _r("Gemini key", "OK", f"key present, model {settings.gemini_model}", "AI")]
-    from pydantic import BaseModel
-
     from .llm import GeminiLLM, LLMError
-
-    class Ping(BaseModel):
-        answer: str
 
     llm = GeminiLLM(settings.gemini_api_key, settings.gemini_model, timeout_seconds=settings.gemini_timeout_seconds,
                     fallback_model=settings.gemini_fallback_model, max_retries=settings.gemini_max_retries)
     try:
-        llm.generate_json("Answer in JSON.", 'Reply with {"answer": "ok"}.', Ping)
+        llm.ping()
     except LLMError as exc:
         return [*out, _r("Gemini key", "FAILED", str(exc), "AI")]
     return [*out, _r("Gemini key", "OK", f"real call worked ({llm.model_name})", "AI")]
