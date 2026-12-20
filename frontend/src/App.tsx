@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useState } from 'react'
-import { type LiveEvent, useLiveConnection, useLiveEvents } from './live'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { api } from './api'
+import { Icon } from './components/Icons'
+import { type LiveEvent, throttle, useLiveConnection, useLiveEvents } from './live'
 import { CaseDetail } from './pages/CaseDetail'
 import { CaseList } from './pages/CaseList'
 import { EvaluationPage } from './pages/EvaluationPage'
@@ -21,6 +23,12 @@ function currentPage(): Page {
 function currentCaseId(): string | null {
   const m = window.location.hash.match(/^#\/cases\/([^/?]+)/)
   return m ? decodeURIComponent(m[1]) : null
+}
+
+function useClock() {
+  const [t, setT] = useState(() => new Date())
+  useEffect(() => { const i = setInterval(() => setT(new Date()), 1000); return () => clearInterval(i) }, [])
+  return t.toISOString().slice(11, 19)
 }
 
 export default function App() {
@@ -46,30 +54,67 @@ export default function App() {
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
 
+  // The sidebar's "waiting for review" count and the clock in the top bar.
+  const [queue, setQueue] = useState<number | null>(null)
+  const loadQueue = useCallback(() => { api.overview().then(o => setQueue(o.needs_review)).catch(() => setQueue(null)) }, [])
+  useEffect(() => { loadQueue() }, [loadQueue])
+  const reloadQueue = useMemo(() => throttle(loadQueue, 1000), [loadQueue])
+  useLiveEvents(useCallback(() => reloadQueue(), [reloadQueue]))
+  const now = useClock()
+
+  const nav = [
+    { key: 'overview', href: '#/', label: 'Overview', icon: Icon.overview(), on: page === 'overview' },
+    { key: 'cases', href: '#/cases', label: 'Cases', icon: Icon.cases(), on: page === 'cases' || page === 'report', count: queue },
+    { key: 'evaluation', href: '#/evaluation', label: 'Evaluation', icon: Icon.evaluation(), on: page === 'evaluation' },
+    { key: 'health', href: '#/health', label: 'System health', icon: Icon.health(), on: page === 'health' },
+  ]
+  const title = page === 'report' ? 'Incident report' : page === 'cases' && caseId ? 'Case investigation' : nav.find(n => n.on)?.label
+
   return (
-    <>
-      <header>
-        <a href="#/" className="brand">CyberTrace</a>
-        <nav className="tabs">
-          <a href="#/" className={page === 'overview' ? 'on' : ''}>Overview</a>
-          <a href="#/cases" className={page === 'cases' || page === 'report' ? 'on' : ''}>Cases</a>
-          <a href="#/evaluation" className={page === 'evaluation' ? 'on' : ''}>Evaluation</a>
-          <a href="#/health" className={page === 'health' ? 'on' : ''}>Health</a>
+    <div className={`shell page-${page}`}>
+      <aside className="sidebar">
+        <a href="#/" className="brand">
+          <span className="brand-mark">{Icon.logo(20)}</span>
+          <span><span className="brand-name">CyberTrace</span><span className="brand-sub">Security operations</span></span>
+        </a>
+        <nav className="side-nav" aria-label="Main">
+          <span className="nav-group">Monitor</span>
+          {nav.slice(0, 2).map(n => (
+            <a key={n.key} href={n.href} className={n.on ? 'on' : ''} aria-current={n.on ? 'page' : undefined}>
+              {n.icon}<span>{n.label}</span>{!!n.count && <span className="count" title="Waiting for review">{n.count}</span>}
+            </a>
+          ))}
+          <span className="nav-group">Assurance</span>
+          {nav.slice(2).map(n => (
+            <a key={n.key} href={n.href} className={n.on ? 'on' : ''} aria-current={n.on ? 'page' : undefined}>{n.icon}<span>{n.label}</span></a>
+          ))}
         </nav>
-        <span className="muted tagline">AI incident investigation with human approval</span>
-        <span className="live muted" title="Live updates from the backend">
-          <span className={`dot ${live ? 'on' : ''}`} /> {live ? 'Live' : 'Not live (reconnecting)'}
-        </span>
-      </header>
-      <main>
-        {page === 'overview' ? <OverviewPage /> : page === 'evaluation' ? <EvaluationPage /> : page === 'health' ? <HealthPage />
-          : page === 'report' && caseId ? <ReportPage id={caseId} /> : caseId
-          ? <CaseDetail id={caseId} back={() => { window.location.hash = '#/cases' }} />
-          : <CaseList open={id => { window.location.hash = `#/cases/${id}` }} />}
-      </main>
-      <div className="toast" aria-live="polite">
-        {notices.map(n => <a key={n.key} href={`#/cases/${n.id}`}>{n.text}</a>)}
+        <div className="side-foot">
+          <div className={`conn ${live ? 'up' : 'down'}`} title="Live updates from the backend">
+            <span className="dot" />{live ? 'Live stream connected' : 'Reconnecting…'}
+          </div>
+          <p>AI investigation, human approval. Every action is reviewed before it runs.</p>
+        </div>
+      </aside>
+      <div className="workspace">
+        <header className="topbar">
+          <div className="crumbs"><span className="muted">CyberTrace</span><span className="sep">/</span><strong>{title}</strong>
+            {page === 'cases' && caseId && <><span className="sep">/</span><code>{caseId}</code></>}</div>
+          <div className="top-right">
+            {!!queue && <a className="queue-chip" href="#/cases?status=NEEDS_REVIEW"><span className="pulse" />{queue} waiting for review</a>}
+            <span className="clock" title="All times are UTC, to match the logs">{now} UTC</span>
+          </div>
+        </header>
+        <main>
+          {page === 'overview' ? <OverviewPage /> : page === 'evaluation' ? <EvaluationPage /> : page === 'health' ? <HealthPage />
+            : page === 'report' && caseId ? <ReportPage id={caseId} /> : caseId
+            ? <CaseDetail id={caseId} back={() => { window.location.hash = '#/cases' }} />
+            : <CaseList open={id => { window.location.hash = `#/cases/${id}` }} />}
+        </main>
       </div>
-    </>
+      <div className="toast" aria-live="polite">
+        {notices.map(n => <a key={n.key} href={`#/cases/${n.id}`}>{Icon.bolt(16)}<span>{n.text}</span></a>)}
+      </div>
+    </div>
   )
 }

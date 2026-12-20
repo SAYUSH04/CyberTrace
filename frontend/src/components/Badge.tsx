@@ -9,12 +9,17 @@ const SEVERITY_TONE: Record<Severity, string> = {
   info: 'neutral', low: 'neutral', medium: 'warn', high: 'bad', critical: 'bad', unknown: 'neutral',
 }
 
+/** One colour per severity, used by badges, row stripes and the severity chart. */
+export const SEVERITY_COLOR: Record<string, string> = {
+  critical: '#ff4d6d', high: '#ff8a3d', medium: '#f5c542', low: '#4fa3ff', info: '#8b96a8', unknown: '#5d6879',
+}
+
 export function StatusBadge({ status }: { status: CaseStatus }) {
-  return <span className={`badge ${STATUS_TONE[status]}`}>{status.replace('_', ' ')}</span>
+  return <span className={`badge status ${STATUS_TONE[status]}`}><i />{status.replace('_', ' ').toLowerCase()}</span>
 }
 
 export function SeverityBadge({ severity }: { severity: Severity }) {
-  return <span className={`badge ${SEVERITY_TONE[severity]}`}>{severity}</span>
+  return <span className={`badge sev sev-${severity} ${SEVERITY_TONE[severity]}`}>{severity}</span>
 }
 
 export function Tag({ tone, children }: { tone: string; children: React.ReactNode }) {

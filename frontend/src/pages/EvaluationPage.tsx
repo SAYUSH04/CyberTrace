@@ -64,7 +64,7 @@ export function EvaluationPage() {
   ]
   return (
     <>
-      <div className="toolbar"><h1>Evaluation</h1>
+      <div className="page-head"><div><h1>Evaluation</h1><p className="muted">How often the AI is right, how often it makes things up, and how fast it is.</p></div>
         <span className="muted small">Updates live. For the report: <code>python scripts/evaluate.py report</code></span></div>
       <section className="card metrics eval">
         <Big label="Hallucination rate" value={all.hallucination_rate} tone="bad"
