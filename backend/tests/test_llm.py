@@ -170,3 +170,63 @@ def test_wrong_key_is_not_retried():
     with pytest.raises(LLMError, match="403"):
         llm.generate_json("s", "p", AgentResult)
     assert waits == [] and len(models.calls) == 1
+
+
+# ---------- 20 Dec: new keys ("AQ."), Gemini 3 models, clear errors ----------
+
+def test_default_model_is_available_to_new_keys():
+    from app.config import Settings
+
+    s = Settings(_env_file=None)
+    assert s.gemini_model == "gemini-3.5-flash-lite" and s.gemini_fallback_model == ""
+
+
+def test_quotes_and_windows_line_ending_are_removed(monkeypatch):
+    from app.config import Settings
+
+    monkeypatch.setenv("GEMINI_API_KEY", '"AQ.abc"\r')
+    monkeypatch.setenv("GEMINI_MODEL", "gemini-3.5-flash-lite\r")
+    s = Settings(_env_file=None)
+    assert s.gemini_api_key == "AQ.abc" and s.gemini_model == "gemini-3.5-flash-lite"
+
+
+def test_temperature_only_sent_to_old_models():
+    from app.schemas import AgentResult
+
+    llm, models, _ = _gemini(["{}"])
+    llm.generate_json("s", "p", AgentResult)
+    assert "temperature" in models.calls[0]["config"]  # gemini-2.5-flash
+    llm, models, _ = _gemini(["{}"])
+    llm.primary_model = "gemini-3.5-flash-lite"
+    llm.generate_json("s", "p", AgentResult)
+    assert "temperature" not in models.calls[0]["config"]
+
+
+def test_refused_key_is_not_mistaken_for_a_refused_schema():
+    from app.schemas import AgentResult
+
+    llm, models, _ = _gemini([_api_error(400, "INVALID_ARGUMENT API_KEY_INVALID")])
+    with pytest.raises(LLMError, match="Copy key"):
+        llm.generate_json("s", "p", AgentResult)
+    assert len(models.calls) == 1
+
+
+def test_unknown_model_lists_the_models_the_key_can_use():
+    from app.schemas import AgentResult
+
+    llm, models, _ = _gemini([_api_error(404, "NOT_FOUND")])
+    listed = [type("M", (), {"name": f"models/{n}", "supported_actions": ["generateContent"]})()
+              for n in ["gemini-3.5-flash-lite", "gemini-3.6-flash"]]
+    models.list = lambda: listed
+    with pytest.raises(LLMError, match="gemini-3.5-flash-lite, gemini-3.6-flash"):
+        llm.generate_json("s", "p", AgentResult)
+
+
+def test_live_summary_says_why_runs_failed():
+    from app.evaluation import live
+
+    run = live.Run(scenario="a", attempt=1, model=None, seconds=0.4, status="FAILED", expectations_met=False,
+                   first_valid=None, final_valid=None, error="Case failed: Gemini call failed: 401 UNAUTHENTICATED")
+    s = live.summarise([run, run])
+    assert s["errors"] == {run.error: 2}
+    assert "401 UNAUTHENTICATED | 2" in live.to_markdown(s, "t")

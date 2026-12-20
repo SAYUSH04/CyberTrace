@@ -1,11 +1,12 @@
 """Day 1 check: can we reach Gemini and get JSON back in our own schema?
 
 1. Put GEMINI_API_KEY in the .env file at the repo root.
-2. From the backend folder run:  python scripts/check_gemini.py
+2. From the repo root run:  python backend/scripts/check_gemini.py
 Expected output: a line starting with "OK" and a short JSON answer.
 
 Day 9: uses the same Gemini client as the app (JSON schema, retries on 503/429, fallback model),
 so if this passes, the agent's calls should work too.
+20 Dec: also prints which key and model are used, and the SDK version, so a failure is easy to explain.
 """
 
 import sys
@@ -16,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from pydantic import BaseModel, ConfigDict
 
 from app.config import settings
-from app.llm import GeminiLLM, LLMError
+from app.llm import GeminiLLM, LLMError, describe_gemini_setup
 
 
 class Ping(BaseModel):
@@ -28,6 +29,7 @@ class Ping(BaseModel):
 
 
 def main() -> int:
+    print(describe_gemini_setup(settings))
     if not settings.gemini_api_key:
         print("ERROR: GEMINI_API_KEY is empty. Copy .env.example to .env and add your key.")
         return 1
@@ -41,8 +43,7 @@ def main() -> int:
     try:
         text = llm.generate_json("You are a security analyst.", prompt, Ping)
     except LLMError as exc:
-        print(f"ERROR calling {settings.gemini_model}: {exc}")
-        print("Check the key, and that GEMINI_MODEL names a model your key can use.")
+        print(f"ERROR: {exc}")
         return 1
     ping = Ping.model_validate_json(text)
     print(f"OK  model={llm.model_name}")

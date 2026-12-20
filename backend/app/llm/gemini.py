@@ -6,9 +6,18 @@ Found in the first live run (13 Dec):
   `response_json_schema`, which supports additionalProperties, anyOf and $ref.
 - 503 UNAVAILABLE ("model is experiencing high demand") and 429 (quota) are temporary, so they
   are retried with growing waits, then the fallback model is tried.
+
+Found on 20 Dec (new keys starting "AQ.", new Google projects):
+- gemini-2.5-flash answers 404 "no longer available to new users", so the default is now
+  gemini-3.5-flash-lite. A 404 now lists the models the key CAN use.
+- Every error now says what to do (wrong key, blocked project, unknown model, quota), and a refused
+  key is no longer mistaken for a refused JSON schema.
+- Gemini 3 and later ignore `temperature` (Google says it will become a 400), so it is only sent
+  to Gemini 1.x / 2.x models.
 """
 
 import logging
+import re
 import time
 from collections.abc import Callable
 
@@ -35,8 +44,31 @@ def _is_timeout(exc: BaseException) -> bool:
 
 def _short(exc: Exception) -> str:
     if isinstance(exc, errors.APIError):
-        return f"{exc.code} {exc.status}: {(exc.message or '')[:200]}"
-    return f"{type(exc).__name__}: {str(exc)[:200]}"
+        return f"{exc.code} {exc.status}: {(exc.message or '')[:300]}"
+    return f"{type(exc).__name__}: {str(exc)[:300]}"
+
+
+def _details(exc: errors.APIError) -> str:
+    """Message + status + the 'reason' fields Google puts in error.details (e.g. API_KEY_INVALID)."""
+    return f"{exc.status} {exc.message} {exc.details}".upper()
+
+
+def _is_key_problem(exc: Exception) -> bool:
+    if not isinstance(exc, errors.APIError):
+        return False
+    text = _details(exc)
+    return exc.code in (401, 403) or "API_KEY" in text or "API KEY" in text
+
+
+def sends_temperature(model: str) -> bool:
+    """Gemini 3 and later ignore temperature (and will refuse it); older models still use it."""
+    m = re.search(r"gemini-(\d+)", model)
+    return bool(m) and int(m.group(1)) < 3
+
+
+class Ping(BaseModel):
+    """A tiny schema for checking that the key and model work."""
+    answer: str
 
 
 class GeminiLLM:
@@ -63,6 +95,8 @@ class GeminiLLM:
 
     def _call(self, model: str, contents: str, config: dict):
         """Call one model. Retry temporary errors (503, 429...) with waits of 2 s, 4 s, 8 s..."""
+        if sends_temperature(model):
+            config = {**config, "temperature": self._temperature}
         for attempt in range(self._max_retries + 1):
             try:
                 return self._client.models.generate_content(model=model, contents=contents, config=config)
@@ -85,23 +119,71 @@ class GeminiLLM:
                 return self.fallback_model, self._call(self.fallback_model, contents, config)
             raise
 
+    # ---------- explaining errors ----------
+
+    def _available_models(self) -> list[str]:
+        try:
+            names = []
+            for m in self._client.models.list():
+                actions = getattr(m, "supported_actions", None) or []
+                name = (m.name or "").removeprefix("models/")
+                if "gemini" in name and (not actions or "generateContent" in actions):
+                    names.append(name)
+            return sorted(names)
+        except Exception:  # only used to make an error message more helpful
+            return []
+
+    def _hint(self, exc: Exception, model: str) -> str:
+        """One sentence on what to do about this error (added to the error message)."""
+        if not isinstance(exc, errors.APIError):
+            return "Check the internet connection, then run: python backend/scripts/check_gemini.py"
+        text = _details(exc)
+        # An unknown "AQ." key gives 401 ACCESS_TOKEN_TYPE_UNSUPPORTED, an unknown "AIza" key 400 API_KEY_INVALID.
+        if "SERVICE_BLOCKED" in text or "SERVICE_DISABLED" in text or exc.code == 403:
+            return ("The key's Google project may not use the Gemini API. In https://aistudio.google.com/apikey "
+                    "create a key in a new project and put it in .env.")
+        if _is_key_problem(exc):
+            return ("Google refused the key. In https://aistudio.google.com/apikey open the key and press "
+                    "'Copy key' (the list only shows a shortened key), then put it in .env as "
+                    "GEMINI_API_KEY=<key> with no quotes or spaces. A key exported in the shell wins over .env: "
+                    "run 'unset GEMINI_API_KEY' if you exported an old one.")
+        if exc.code == 404:
+            models = self._available_models()
+            listed = f" Models this key can use: {', '.join(models[:12])}." if models else ""
+            return f"Model {model!r} is not available to this key. Set GEMINI_MODEL in .env to another model.{listed}"
+        if exc.code == 429:
+            return ("Over the free quota. Wait a minute (or until tomorrow for a daily limit), or run with a longer "
+                    "--pause.")
+        if exc.code in (500, 503, 504):
+            return "Google is busy. Try again in a few minutes, or set GEMINI_FALLBACK_MODEL."
+        return ""
+
+    def _error(self, exc: Exception) -> LLMError:
+        if _is_timeout(exc):  # retrying would just double the wait
+            return LLMError(f"Gemini did not answer within {self.timeout_seconds:g} s; try again later")
+        hint = self._hint(exc, self.primary_model)
+        return LLMError(f"Gemini call to {self.primary_model} failed: {_short(exc)}" + (f" -> {hint}" if hint else ""))
+
+    def ping(self) -> str:
+        """One tiny real call. Returns the model that answered; raises LLMError with the reason."""
+        self.generate_json("Answer in JSON.", 'Reply with {"answer": "ok"}.', Ping)
+        return self.model_name
+
     # ---------- the LLMClient interface ----------
 
     def generate_json(self, system: str, prompt: str, schema: type[BaseModel]) -> str:
         json_schema = schema.model_json_schema()
         config = {
             "system_instruction": system,
-            "temperature": self._temperature,
             "response_mime_type": "application/json",
             "response_json_schema": json_schema,
         }
         try:
             model, response = self._call_with_fallback(prompt, config)
         except Exception as exc:
-            if _is_timeout(exc):  # retrying would just double the wait
-                raise LLMError(f"Gemini did not answer within {self.timeout_seconds:g} s; try again later") from exc
-            if not (isinstance(exc, errors.APIError) and exc.code == 400):
-                raise LLMError(f"Gemini call failed: {_short(exc)}") from exc
+            refused_schema = (isinstance(exc, errors.APIError) and exc.code == 400 and not _is_key_problem(exc))
+            if not refused_schema or _is_timeout(exc):
+                raise self._error(exc) from exc
             # 400 = the request itself was refused (e.g. a schema keyword this model does not
             # support). Fall back to JSON mode with the schema in the prompt; the agent still
             # validates the answer.
@@ -111,9 +193,7 @@ class GeminiLLM:
             try:
                 model, response = self._call_with_fallback(contents, config)
             except Exception as exc2:
-                if _is_timeout(exc2):
-                    raise LLMError(f"Gemini did not answer within {self.timeout_seconds:g} s; try again later") from exc2
-                raise LLMError(f"Gemini call failed: {_short(exc2)}") from exc2
+                raise self._error(exc2) from exc2
         self.model_name = model
         text = response.text
         if not text:

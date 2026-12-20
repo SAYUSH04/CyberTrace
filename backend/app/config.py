@@ -17,13 +17,14 @@ class Settings(BaseSettings):
     # "fake" returns canned answers (free, offline, for tests); "gemini" calls the real API.
     llm_provider: str = "fake"
     gemini_api_key: str = ""
-    gemini_model: str = "gemini-2.5-flash"
+    # 20 Dec: gemini-2.5-flash is "no longer available to new users" (404), so new keys need a Gemini 3.x model.
+    gemini_model: str = "gemini-3.5-flash-lite"
     # Day 8: give up on a Gemini call after this many seconds so a slow answer can't hang the dashboard.
     gemini_timeout_seconds: float = 60.0
     # Day 9 (first live run): retry "busy" answers (503, 429) this many times, waiting 2 s, 4 s, 8 s...
     gemini_max_retries: int = 3
     # Then try this model instead (empty = no fallback). A lighter model is less often overloaded.
-    gemini_fallback_model: str = "gemini-2.5-flash-lite"
+    gemini_fallback_model: str = ""
 
     database_url: str = f"sqlite:///{REPO_ROOT / 'cybertrace.db'}"
     scenarios_dir: Path = REPO_ROOT / "data" / "scenarios"
@@ -91,11 +92,12 @@ class Settings(BaseSettings):
     reviewer_username: str = "reviewer"
     reviewer_password: str = "change-me"
 
-    @field_validator("gemini_api_key", "abuseipdb_api_key", "virustotal_api_key", "otx_api_key", "abusech_api_key")
+    @field_validator("gemini_api_key", "gemini_model", "gemini_fallback_model", "abuseipdb_api_key", "virustotal_api_key", "otx_api_key", "abusech_api_key")
     @classmethod
     def _ignore_placeholder(cls, value: str) -> str:
         # Found on Day 7: the placeholder from .env.example was sent to Google as if it were a key.
-        value = value.strip()
+        # 20 Dec: also drop quotes and a Windows line ending (\r) pasted with the key or model name.
+        value = value.strip().strip('"').strip("'").strip()
         return "" if value.startswith("your-") else value
 
 

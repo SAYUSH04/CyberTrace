@@ -6,6 +6,21 @@ from .fake import FakeLLM
 from .gemini import GeminiLLM
 
 
+def describe_gemini_setup(settings: Settings) -> str:
+    """One line: which key (shortened), model and SDK will be used, and where the key came from.
+    A key exported in the shell wins over the one in .env, which is easy to miss."""
+    import os
+
+    from google import genai
+
+    key = settings.gemini_api_key
+    shown = f"{key[:4]}...{key[-4:]} ({len(key)} characters)" if len(key) > 8 else ("(empty)" if not key else "(too short)")
+    source = "shell environment (overrides .env)" if os.environ.get("GEMINI_API_KEY") else ".env"
+    fallback = settings.gemini_fallback_model or "none"
+    return (f"Gemini: model {settings.gemini_model}, fallback {fallback}, key {shown} from {source}, "
+            f"google-genai {genai.__version__}")
+
+
 def get_llm(settings: Settings, fake_responses=None) -> LLMClient:
     """Pick the client named by LLM_PROVIDER in .env."""
     if settings.llm_provider == "gemini":
@@ -20,4 +35,4 @@ def get_llm(settings: Settings, fake_responses=None) -> LLMClient:
     raise LLMError(f"Unknown LLM_PROVIDER {settings.llm_provider!r}; use 'gemini' or 'fake'")
 
 
-__all__ = ["FakeLLM", "GeminiLLM", "LLMClient", "LLMError", "get_llm"]
+__all__ = ["FakeLLM", "GeminiLLM", "describe_gemini_setup", "LLMClient", "LLMError", "get_llm"]

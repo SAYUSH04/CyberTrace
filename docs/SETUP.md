@@ -100,12 +100,12 @@ In `.env` set `LLM_PROVIDER=gemini`, then from `backend` with the venv active:
 
 ```bash
 git checkout main && git pull         # get the latest fixes first
-python scripts/check_gemini.py        # expected: OK  model=gemini-2.5-flash (or the fallback model)
+python scripts/check_gemini.py        # expected: OK  model=gemini-3.5-flash-lite (or the fallback model)
 python scripts/run_scenarios.py --live                      # all 7 scenarios, 10 s apart
 python scripts/run_scenarios.py --live h_prompt_injection   # just one scenario again
 ```
 
-- Messages like `Gemini gemini-2.5-flash busy (503 ...); retry 1 of 3 in 2 s` are normal: Google is overloaded and
+- Messages like `Gemini gemini-3.5-flash-lite busy (503 ...); retry 1 of 3 in 2 s` are normal: Google is overloaded and
   the code waits and tries again, then switches to `GEMINI_FALLBACK_MODEL`. Each scenario line shows which model
   answered.
 - If a scenario still fails with 503 or 429, wait a few minutes and re-run just that scenario, or increase the gap

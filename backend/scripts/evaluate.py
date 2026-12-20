@@ -25,7 +25,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from app.config import REPO_ROOT, settings  # noqa: E402
 from app.evaluation import live, planted  # noqa: E402
-from app.llm import FakeLLM  # noqa: E402
+from app.llm import FakeLLM, LLMError, describe_gemini_setup, get_llm  # noqa: E402
 from app.main import create_app  # noqa: E402
 from app.orchestrator.llm_provider import default_llm_for_case  # noqa: E402
 from app.scenarios import list_scenarios  # noqa: E402
@@ -129,6 +129,14 @@ def main() -> int:
     if using_llm and settings.llm_provider != "gemini":
         print(f"LLM_PROVIDER is {settings.llm_provider!r}, not 'gemini': running with canned answers instead.")
         using_llm = False
+    if using_llm:
+        # 20 Dec: one tiny call first. If the key or model is wrong, say why now instead of failing every run.
+        print(describe_gemini_setup(settings))
+        try:
+            print(f"Test call OK ({get_llm(settings).ping()})\n")
+        except LLMError as exc:
+            print(f"\nERROR: the test call to Gemini failed, so no runs were started.\n{exc}")
+            return 1
     pause = args.pause if args.pause is not None else (10.0 if using_llm else 0.0)
     scenarios = args.scenarios or list_scenarios()
     print(f"{len(scenarios)} scenarios x {args.repeat} runs, {'live ' + settings.gemini_model if using_llm else 'canned'}"

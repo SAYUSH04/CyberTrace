@@ -112,7 +112,7 @@ def run_repeated(client: TestClient, scenarios: list[str], repeat: int, pause: f
             runs.append(run)
             progress(f"{name} #{attempt}: {'met' if run.expectations_met else 'NOT met'}, first try "
                      f"{'ok' if run.first_valid else 'problems' if run.first_valid is False else 'no report'}, "
-                     f"{run.seconds:.0f} s, model {run.model}")
+                     f"{run.seconds:.0f} s, model {run.model}" + (f"\n    error: {run.error}" if run.error else ""))
     return runs
 
 
@@ -130,6 +130,7 @@ def summarise(runs: list[Run]) -> dict:
         s["failed"] += r.first_valid is None
     rules = Counter(_rule(p) for r in answered for p in r.first_problems)
     models = Counter(r.model for r in answered if r.model)
+    errors = Counter(r.error for r in runs if r.error)
     def accuracy(attr: str) -> dict:
         judged = [getattr(r, attr) for r in runs if getattr(r, attr) is not None]
         return {"correct": sum(judged), "judged": len(judged)}
@@ -151,6 +152,7 @@ def summarise(runs: list[Run]) -> dict:
         "avg_seconds": round(sum(r.seconds for r in runs) / len(runs), 1) if runs else 0,
         "models": dict(models),
         "problem_rules": dict(rules.most_common()),
+        "errors": dict(errors.most_common()),
         "by_scenario": by_scenario,
     }
 
@@ -185,6 +187,9 @@ def to_markdown(s: dict, title: str) -> str:
     ]
     for name, b in s["by_scenario"].items():
         lines.append(f"| {name} | {b['runs']} | {b['met']} | {b['first_ok']} | {b['final_ok']} | {b['failed']} |")
+    if s.get("errors"):  # 20 Dec: say WHY runs had no report, instead of only counting them
+        lines += ["", "Why runs ended with no report:", "", "| Error | Runs |", "| --- | --- |"]
+        lines += [f"| {e.replace('|', '/')} | {n} |" for e, n in s["errors"].items()]
     if s["problem_rules"]:
         lines += ["", "Problems found in first answers:", "", "| Rule broken | Times |", "| --- | --- |"]
         lines += [f"| {rule} | {n} |" for rule, n in s["problem_rules"].items()]
