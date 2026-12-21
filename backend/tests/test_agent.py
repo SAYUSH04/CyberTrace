@@ -72,3 +72,15 @@ def test_uncited_observation_becomes_an_inference_without_asking_again():
     run = run_agent(llm, scenario_input())
     assert run.result.claims[0].claim_type.value == "inference"
     assert len(run.attempts) == 1 and "repaired" in run.attempts[0].error
+
+
+def test_listed_internal_ip_gets_a_network_note(monkeypatch):
+    """Live laptop demo: an internal IP named in BLOCKABLE_INTERNAL_IPS is flagged to the agent; others are not."""
+    from app.config import settings
+
+    data = scenario_input()
+    data.events[0] = data.events[0].model_copy(update={"source_ip": "192.168.1.35"})
+    assert "network_notes" not in build_prompt(data)
+    monkeypatch.setattr(settings, "blockable_internal_ips", "192.168.1.35")
+    prompt = build_prompt(data)
+    assert '"network_notes"' in prompt and "192.168.1.35 is an internal address" in prompt

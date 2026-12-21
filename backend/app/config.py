@@ -77,6 +77,9 @@ class Settings(BaseSettings):
     wazuh_api_user: str = ""      # empty: read lab/wazuh/api.env (made by lab.py up --agents)
     wazuh_api_password: str = ""
     wazuh_ar_verify_seconds: float = 45.0
+    # Live laptop demo (docs/LIVE_LAPTOP_DEMO.md): internal IPs (comma list) that block_ip MAY block, e.g. a
+    # teammate's laptop on the same Wi-Fi that plays the attacker. Every other internal IP stays protected.
+    blockable_internal_ips: str = ""
     wazuh_alerts_file: str = ""
     wazuh_min_level: int = 10  # Wazuh alerts at or above this level open a case
 
