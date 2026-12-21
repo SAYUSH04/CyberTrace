@@ -41,6 +41,16 @@ def test_policy(kind, target, allowed):
     assert check_policy(action(kind, target)).allowed is allowed
 
 
+def test_listed_internal_ip_may_be_blocked(monkeypatch):
+    """Live laptop demo: only the internal IPs named in BLOCKABLE_INTERNAL_IPS become blockable."""
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "blockable_internal_ips", "192.168.1.35, 127.0.0.1, junk")
+    assert check_policy(action("block_ip", "192.168.1.35")).allowed is True
+    assert check_policy(action("block_ip", "192.168.1.36")).allowed is False  # not listed
+    assert check_policy(action("block_ip", "127.0.0.1")).allowed is False  # loopback never
+
+
 def event(eid, etype, outcome, **kw) -> NormalisedEvent:
     return NormalisedEvent(event_id=eid, timestamp=datetime(2026, 12, 1, 3, tzinfo=UTC),
                            source="test", event_type=etype, outcome=outcome, **kw)

@@ -14,6 +14,7 @@ from pathlib import Path
 from pydantic import BaseModel, ValidationError
 
 from ...llm import LLMClient
+from ...response.policy import blockable_internal_ips
 from ...schemas import AgentResult, AlertIn, NormalisedEvent
 from ...schemas.attack import AttackTechnique
 from ...tools.threat_intel import IntelResult
@@ -60,6 +61,12 @@ def build_prompt(data: AgentInput) -> str:
     }
     if data.unavailable_sources:
         evidence["log_sources_unavailable"] = data.unavailable_sources
+    listed = blockable_internal_ips()
+    seen = [data.alert.source_ip, *(e.source_ip for e in data.events)]
+    notes = [f"{ip} is an internal address that the team listed as an untrusted device (BLOCKABLE_INTERNAL_IPS): "
+             "block_ip may be used on it" for ip in dict.fromkeys(ip for ip in seen if ip and ip in listed)]
+    if notes:  # live laptop demo: a teammate's laptop plays the attacker
+        evidence["network_notes"] = notes
     if data.attack_techniques:  # background, not evidence: the events they cite are the evidence
         evidence["attack_techniques"] = [
             {"technique_id": t.technique_id, "name": t.name, "tactic": t.tactic, "matched_event_ids": t.event_ids,

@@ -8,6 +8,7 @@ in the prompt, so the LLM cannot talk its way past them.
 import ipaddress
 import re
 
+from ..config import settings
 from ..schemas import ActionType, PolicyDecision, ProposedAction
 from ..tools.threat_intel import is_external_ip
 
@@ -23,6 +24,19 @@ PROCESS_NAME_RE = re.compile(r"^[\w.+-]{1,64}$")
 PROTECTED_PATHS = ("/bin/", "/sbin/", "/usr/", "/lib", "/etc/", "/boot/", "/proc/", "/sys/", "/dev/", "/var/lib/",
                    "c:\\windows\\", "c:\\program files")
 WINDOWS_PATH_RE = re.compile(r"^[a-zA-Z]:\\")
+
+
+def blockable_internal_ips() -> set[str]:
+    """Internal IPs the team listed in BLOCKABLE_INTERNAL_IPS (a demo attacker laptop). Never loopback."""
+    out = set()
+    for value in settings.blockable_internal_ips.split(","):
+        try:
+            ip = ipaddress.ip_address(value.strip())
+        except ValueError:
+            continue
+        if not (ip.is_loopback or ip.is_unspecified or ip.is_multicast):
+            out.add(str(ip))
+    return out
 
 
 def _check_path(path: str) -> PolicyDecision:
@@ -43,6 +57,9 @@ def check_policy(action: ProposedAction) -> PolicyDecision:
                 ipaddress.ip_address(t or "")
             except ValueError:
                 return PolicyDecision(allowed=False, reason=f"{t!r} is not a valid IP address")
+            if not is_external_ip(t) and str(ipaddress.ip_address(t)) in blockable_internal_ips():
+                return PolicyDecision(allowed=True, reason=f"Blocking internal IP {t} is permitted: the team listed it "
+                                                           "in BLOCKABLE_INTERNAL_IPS (a demo laptop)")
             if not is_external_ip(t):
                 return PolicyDecision(allowed=False, reason=f"{t} is an internal address; blocking it could cut off our own systems")
             return PolicyDecision(allowed=True, reason=f"Blocking external IP {t} is permitted")
