@@ -11,7 +11,8 @@ const SEVERITY_TONE: Record<Severity, string> = {
 
 /** One colour per severity, used by badges, row stripes and the severity chart. */
 export const SEVERITY_COLOR: Record<string, string> = {
-  critical: '#ff4d6d', high: '#ff8a3d', medium: '#f5c542', low: '#4fa3ff', info: '#8b96a8', unknown: '#5d6879',
+  critical: 'var(--sev-critical)', high: 'var(--sev-high)', medium: 'var(--sev-medium)',
+  low: 'var(--sev-low)', info: 'var(--sev-info)', unknown: 'var(--sev-unknown)',
 }
 
 export function StatusBadge({ status }: { status: CaseStatus }) {

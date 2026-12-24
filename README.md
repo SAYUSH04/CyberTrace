@@ -172,6 +172,9 @@ Open http://localhost:5173, click **Submit scenario alert**, then on the case pa
 
 ![Case detail](docs/screenshots/case-detail.png)
 
+The sun/moon switch at the top right changes between dark (the default) and light mode, and the browser remembers it.
+Printed incident reports are always on white. All colours are tokens at the top of `frontend/src/index.css`.
+
 ## Test every scenario (Day 6)
 
 From the `backend` folder:

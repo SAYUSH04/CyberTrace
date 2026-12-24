@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api } from './api'
 import { Icon } from './components/Icons'
+import { ThemeToggle } from './components/ThemeToggle'
 import { type LiveEvent, throttle, useLiveConnection, useLiveEvents } from './live'
 import { CaseDetail } from './pages/CaseDetail'
 import { CaseList } from './pages/CaseList'
@@ -103,6 +104,7 @@ export default function App() {
           <div className="top-right">
             {!!queue && <a className="queue-chip" href="#/cases?status=NEEDS_REVIEW"><span className="pulse" />{queue} waiting for review</a>}
             <span className="clock" title="All times are UTC, to match the logs">{now} UTC</span>
+            <ThemeToggle />
           </div>
         </header>
         <main>

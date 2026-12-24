@@ -2,7 +2,7 @@
 // a hover tooltip on every mark (native <title> plus a highlight), and the numbers also shown as text.
 import type { ReactNode } from 'react'
 
-export const SERIES = ['#4f8cff', '#ff8a3d', '#2dd4a7'] // categorical slots 1-3, tuned for the dark theme
+export const SERIES = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)'] // each theme sets its own values in index.css
 
 export function Columns({ data, height = 140 }: { data: { label: string; value: number; tip: string }[]; height?: number }) {
   const max = Math.max(1, ...data.map(d => d.value))

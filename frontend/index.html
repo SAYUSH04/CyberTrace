@@ -4,6 +4,10 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      // Set the saved theme before the first paint, so a light-mode page never flashes dark. See src/theme.ts.
+      try { document.documentElement.dataset.theme = localStorage.getItem('cybertrace-theme') === 'light' ? 'light' : 'dark' } catch { /* storage blocked: dark */ }
+    </script>
     <title>CyberTrace</title>
   </head>
   <body>

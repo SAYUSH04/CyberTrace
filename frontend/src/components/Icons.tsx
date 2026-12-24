@@ -17,5 +17,7 @@ export const Icon = {
   report: (s?: number) => <Svg size={s}><path d="M7 3.5h7l4 4v13H7z" /><path d="M14 3.5v4h4" /><path d="M10 12h5M10 15.5h5" /></Svg>,
   arrow: (s?: number) => <Svg size={s}><path d="M5 12h14M13 6l6 6-6 6" /></Svg>,
   back: (s?: number) => <Svg size={s}><path d="M19 12H5M11 6l-6 6 6 6" /></Svg>,
+  sun: (s?: number) => <Svg size={s}><circle cx="12" cy="12" r="4" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4" /></Svg>,
+  moon: (s?: number) => <Svg size={s}><path d="M20 14.2A8.2 8.2 0 0 1 9.8 4 8.2 8.2 0 1 0 20 14.2z" /></Svg>,
   bolt: (s?: number) => <Svg size={s}><path d="M13 3 5 13.5h6L10 21l8-10.5h-6z" /></Svg>,
 }
