@@ -161,6 +161,13 @@ label.full { margin: 12px 0; } label.full textarea { width: 100%; }
 .form-row { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
 details summary { cursor: pointer; color: var(--text-2); }
 
+/* Phase 3: the five agents on a case */
+.agent-trail { list-style: none; margin: 4px 0 18px; padding: 0; display: grid; grid-template-columns: repeat(5, 1fr); border: 1px solid var(--line); border-radius: 8px; }
+.agent-trail li { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px; border-right: 1px solid var(--line); }
+.agent-trail li:last-child { border-right: none; }
+.rejected li { margin-bottom: 10px; }
+@media (max-width: 900px) { .agent-trail { grid-template-columns: 1fr; } .agent-trail li { border-right: none; border-bottom: 1px solid var(--line); } .agent-trail li:last-child { border-bottom: none; } }
+
 /* ---------- case pages ---------- */
 .case-hero { box-shadow: inset 4px 0 var(--sev, var(--line)); background: linear-gradient(90deg, color-mix(in srgb, var(--sev, transparent) 9%, var(--panel)), var(--panel) 45%); }
 .case-hero > p strong { color: var(--text); }
