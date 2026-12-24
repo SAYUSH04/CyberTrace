@@ -459,3 +459,35 @@ def test_attacks_from_before_monitoring_do_not_count_as_detection_time(make_clie
     m._since = now - timedelta(minutes=1)
     m.run_once()
     assert client.get("/api/metrics").json()["times_seconds"]["detect"]["n"] == 1
+
+
+# ---------- the five-agent version on a real computer's case ----------
+
+def test_five_agents_work_on_a_real_case(make_client, powershell, monkeypatch):
+    from app.lab.analyst import lab_report
+    from app.orchestrator.llm_provider import offline_llm
+    monkeypatch.setattr(settings, "agent_mode", "five")
+    monkeypatch.setattr(settings, "max_events_per_case", 20)
+    prompts = []
+
+    def llm_for(case):
+        llm = offline_llm(lab_report)
+        ask = llm.generate_json
+
+        def spy(system, prompt, schema):
+            prompts.append(prompt)
+            return ask(system, prompt, schema)
+        llm.generate_json = spy
+        return llm
+    client = make_client(llm_for)
+    powershell.records += [win("4625", n / 60, n, TargetUserName="asha", IpAddress="45.9.148.1", LogonType="3")
+                           for n in range(1, 101)]
+    [case_id] = client.post("/api/monitor/check-now").json()["new_case_ids"]
+    case = wait_for(lambda: (c := client.get(f"/api/cases/{case_id}").json())["status"] in ("NEEDS_REVIEW", "FAILED") and c)
+    assert case["status"] == "NEEDS_REVIEW", case["error"]
+    assert case["evidence_check"]["valid"], case["evidence_check"]["problems"]
+    assert case["agent_trace"]["stages"] and case["evidence_scope"]["matching_events"] == 100
+    assert len(prompts) == 5 and all('"evidence_scope"' in p for p in prompts[1:])
+    assert case["agent_result"]["proposed_action"]["target"] == "45.9.148.1"
+    # the prompts stay small, so five calls on a flood of events fit the free quota
+    assert max(map(len, prompts)) < 40_000

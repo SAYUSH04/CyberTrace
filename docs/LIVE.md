@@ -4,7 +4,8 @@ Until Day 17 a case was opened only when someone pressed a button ("Check the la
 "Pull Wazuh alerts") and the dashboard showed changes only after "Refresh". Live mode makes
 CyberTrace behave like a real SOC tool:
 
-- **Monitor**: a background thread reads the lab's auth.log, the lab sensor and Wazuh's alerts
+- **Monitor**: a background thread reads the lab's auth.log, the lab sensor, Wazuh's alerts and (with
+  `HOST_MONITOR`, see [REAL_DATA.md](REAL_DATA.md)) this computer's own security logs
   every few seconds and opens a case for every new attack by itself.
 - **Background analysis**: the agent runs in a worker thread, so new alerts never wait for each
   other's LLM calls to finish in the web request.
@@ -18,7 +19,9 @@ CyberTrace behave like a real SOC tool:
     refused, so nobody approves an action based on out-of-date facts;
   - the case was already decided → a follow-up case is opened (alert ID ends in `+N`).
   More events of the same kind re-analyse a case at most every `MONITOR_REANALYSE_SECONDS`
-  (default 30) to save LLM calls; a new rule or a higher severity re-analyses at once.
+  (default 30) to save LLM calls, and after the second report only once the attack has grown by half;
+  a new rule or a higher severity re-analyses at once. At most `MONITOR_MAX_ANALYSES_PER_HOUR`
+  (default 20) automatic analyses run in an hour; the rest wait, most severe first.
 
 ## Turn it on
 
@@ -44,7 +47,7 @@ cd ~/projects/CyberTrace/backend && source ../.venv/bin/activate
 python scripts/lab.py attack --succeed
 ```
 
-Within a few seconds a case appears, turns from RECEIVED to NEEDS REVIEW, and a pop-up appears.
+Within a few seconds a case appears (choose the **Attack lab** tab: the dashboard shows real computers first), turns from RECEIVED to NEEDS REVIEW, and a pop-up appears.
 
 The monitor can also be started and stopped from the dashboard's **Live monitor** box (needs the
 reviewer login: approve or reject one case in the tab first), and **Check now** runs one round.

@@ -20,8 +20,14 @@ const SOURCE_LABEL: Record<string, string> = { abuseipdb: 'AbuseIPDB live', abus
 const INTEL_TONE = { found: 'bad', not_found: 'neutral', error: 'warn' } as const
 const CHECK_TONE = { effective: 'good', not_effective: 'bad', inconclusive: 'warn', not_applicable: 'neutral' } as const
 
+const IDS_SHOWN = 8 // a real password-guessing case can cite 60 events
 function Ids({ ids, highlight }: { ids: string[]; highlight: (id: string) => void }) {
-  return <>{ids.map(id => <button key={id} className="id" onClick={() => highlight(id)}>{id}</button>)}</>
+  const [all, setAll] = useState(false)
+  const shown = all || ids.length <= IDS_SHOWN + 2 ? ids : ids.slice(0, IDS_SHOWN)
+  return <>
+    {shown.map(id => <button key={id} className="id" onClick={() => highlight(id)}>{id}</button>)}
+    {shown.length < ids.length && <button className="id" onClick={() => setAll(true)}>+{ids.length - shown.length} more</button>}
+  </>
 }
 
 function HistoryCard({ h }: { h: NonNullable<Case['history']> }) {

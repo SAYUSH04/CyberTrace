@@ -6,6 +6,7 @@ auth.log files recorded from the real lab (tests/data/lab_auth_*.log).
 
 import json
 import re
+import subprocess
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -353,6 +354,16 @@ def test_detect_when_lab_is_down_is_503(make_client, monkeypatch):
     client = make_client(lab_llm)
     assert client.post("/api/lab/detect").status_code == 503
     assert client.get("/api/lab/status").json()["running"] is False
+
+
+@pytest.mark.parametrize("said", [
+    "Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?",
+    "failed to connect to the docker API at unix:///var/run/docker.sock; check if the path is correct",
+])
+def test_docker_not_started_means_lab_not_running(make_client, monkeypatch, said):
+    monkeypatch.setattr(docker.subprocess, "run", lambda cmd, **_: subprocess.CompletedProcess(cmd, 1, "", said))
+    monkeypatch.setattr(docker, "RUNNER", docker._docker_exec)
+    assert make_client(lab_llm).get("/api/lab/status").json()["running"] is False
 
 
 def test_alert_needs_no_docker_to_validate():
