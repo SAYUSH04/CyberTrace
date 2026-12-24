@@ -18,7 +18,7 @@ from app.lab.actions import execute_lab, lab_state, reset_lab, verify_lab
 from app.lab.analyst import lab_report
 from app.lab.authlog import parse_auth_log
 from app.lab.detect import detect_brute_force
-from app.llm import FakeLLM
+from app.orchestrator.llm_provider import offline_llm
 from app.schemas import ActionResult, AgentResult, AlertIn, CheckOutcome, ProposedAction
 
 from .conftest import REVIEWER
@@ -183,7 +183,7 @@ def lab(monkeypatch):
 
 
 def lab_llm(case):
-    return FakeLLM(lambda system, prompt: lab_report(prompt))
+    return offline_llm(lab_report)
 
 
 def action(kind: str, target: str | None) -> ProposedAction:

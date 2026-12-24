@@ -4,6 +4,7 @@ Never put real keys in code. Copy .env.example to .env and fill it in.
 """
 
 from pathlib import Path
+from typing import Literal
 
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -25,6 +26,10 @@ class Settings(BaseSettings):
     gemini_max_retries: int = 3
     # Then try this model instead (empty = no fallback). A lighter model is less often overloaded.
     gemini_fallback_model: str = ""
+
+    # Phase 3: "single" = one agent does the analysis (the measured baseline); "five" = Triage, Investigation,
+    # Correlation, Verifier and Reporting agents (docs/FIVE_AGENTS.md). Everything after the analysis is the same.
+    agent_mode: Literal["single", "five"] = "single"
 
     database_url: str = f"sqlite:///{REPO_ROOT / 'cybertrace.db'}"
     scenarios_dir: Path = REPO_ROOT / "data" / "scenarios"
@@ -94,6 +99,11 @@ class Settings(BaseSettings):
     # MVP only: one reviewer account. Replaced by real users and roles later.
     reviewer_username: str = "reviewer"
     reviewer_password: str = "change-me"
+
+    @field_validator("agent_mode", mode="before")
+    @classmethod
+    def _tidy_mode(cls, value: str) -> str:
+        return str(value).strip().lower() or "single"  # "Five" or a stray space still works; a typo is an error
 
     @field_validator("gemini_api_key", "gemini_model", "gemini_fallback_model", "abuseipdb_api_key", "virustotal_api_key", "otx_api_key", "abusech_api_key")
     @classmethod

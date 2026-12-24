@@ -8,7 +8,8 @@
 
 Each stage is a plain function that takes the case and returns the updated
 case, recording every step in the audit log. In Phase 2 these functions
-become LangGraph nodes; in Phase 3 the single agent call splits into five.
+become LangGraph nodes. Phase 3: AGENT_MODE=five replaces the single agent call with
+five agents (agents/five.py); every other stage is the same in both modes.
 """
 
 from collections.abc import Callable
@@ -16,7 +17,8 @@ from datetime import UTC, datetime
 
 from sqlalchemy.orm import Session
 
-from ..agents.single import AgentError, AgentInput, run_agent
+from ..agents.five import FiveAgentRun, retry_report, run_five
+from ..agents.single import AgentError, AgentInput, AgentRun, run_agent
 from ..attack import map_techniques
 from ..config import settings
 from ..db import repository as repo
@@ -81,6 +83,25 @@ def _hashes_and_domains(case: Case, events) -> tuple[list[str], list[str]]:
     return hashes, domains
 
 
+def _ask_agents(llm: LLMClient, data: AgentInput, reviewer_request: str | None,
+                previous: AgentRun | None = None, problems: list[str] | None = None) -> AgentRun:
+    """One analysis, or the one retry (previous + problems), by the single agent or the five agents."""
+    if settings.agent_mode == "five":
+        if isinstance(previous, FiveAgentRun):
+            return retry_report(llm, data, previous, problems, reviewer_request)
+        return run_five(llm, data, reviewer_request)
+    feedback = "\n".join(f"- {p}" for p in problems) if problems else None
+    return run_agent(llm, data, feedback=feedback, reviewer_request=reviewer_request)
+
+
+def _answered(run: AgentRun) -> str:
+    if not isinstance(run, FiveAgentRun):
+        return f"Agent answered after {len(run.attempts)} attempt(s)"
+    names = " -> ".join(s.agent for s in run.trace.stages)
+    return (f"Five agents answered after {len(run.attempts)} LLM calls ({names}); "
+            f"{len(run.trace.rejected)} claim(s) rejected before the report")
+
+
 def analyse_case(session: Session, case: Case, llm_for_case: LLMForCase,
                  reviewer_request: str | None = None) -> Case:
     case = repo.update_case(session, case.model_copy(update={"error": None}), CaseStatus.ANALYSING)
@@ -108,17 +129,19 @@ def analyse_case(session: Session, case: Case, llm_for_case: LLMForCase,
                       unavailable_sources=case.unavailable_sources, attack_techniques=techniques)
     try:
         llm = llm_for_case(case)
-        run = run_agent(llm, data, reviewer_request=reviewer_request)
+        run = _ask_agents(llm, data, reviewer_request)
+        llm_calls = len(run.attempts)
         check = check_evidence(run.result, case.alert, events, intel, case.unavailable_sources)
-        repo.add_audit(session, case.case_id, "agent", f"Agent answered after {len(run.attempts)} attempt(s)",
-                       actor="agent", data={"model": run.model, "attempt_errors": [a.error for a in run.attempts]})
+        repo.add_audit(session, case.case_id, "agent", _answered(run), actor="agent",
+                       data={"model": run.model, "attempt_errors": [a.error for a in run.attempts]})
         if not check.valid:
             # Diagram: "missing IDs: retry once" with the problems fed back.
             repo.add_audit(session, case.case_id, "evidence_check", "Evidence check FAILED; asking the agent once more",
                            data={**check.model_dump(mode="json"),
                                  "first_answer": run.result.model_dump(mode="json")})  # kept for evaluation
-            run = run_agent(llm, data, feedback="\n".join(f"- {p}" for p in check.problems),
-                            reviewer_request=reviewer_request)
+            run = _ask_agents(llm, data, reviewer_request, previous=run, problems=check.problems)
+            # the five-agent retry already includes the calls of its first run
+            llm_calls = len(run.attempts) + (0 if isinstance(run, FiveAgentRun) else llm_calls)
             check = check_evidence(run.result, case.alert, events, intel, case.unavailable_sources)
     except (LLMError, AgentError) as exc:
         return _fail(session, case, f"the agent could not produce a valid answer: {exc}")
@@ -137,10 +160,14 @@ def analyse_case(session: Session, case: Case, llm_for_case: LLMForCase,
                    data=precheck.model_dump(mode="json"))
 
     version = case.report_version + 1
+    trace = run.trace if isinstance(run, FiveAgentRun) else None
     repo.add_audit(session, case.case_id, "report", f"Report version {version} ready", actor="agent",
-                   data={"report_version": version, "model": run.model,
+                   data={"report_version": version, "model": run.model, "llm_calls": llm_calls,
+                         "agent_mode": "five" if trace else "single",
+                         "agent_trace": trace.model_dump(mode="json") if trace else None,
                          "agent_result": run.result.model_dump(mode="json")})  # full report kept for traceability
     case = case.model_copy(update={"agent_result": run.result, "agent_model": run.model, "evidence_check": check,
+                                   "agent_trace": trace,
                                    "policy_precheck": precheck, "report_version": version,
                                    "report_created_at": datetime.now(UTC)})
     return repo.update_case(session, case, CaseStatus.NEEDS_REVIEW,
@@ -195,8 +222,8 @@ def decide_case(session: Session, case: Case, decision_in: DecisionIn, reviewer:
                             evidence_check=case.evidence_check, policy_precheck=case.policy_precheck,
                             created_at=case.report_created_at or decision.decided_at,
                             replaced_because=f"{reviewer} asked for more evidence: {decision.reason}")
-        case = case.model_copy(update={"agent_result": None, "evidence_check": None, "decision": None,
-                                       "policy_precheck": None, "report_history": [*case.report_history, old]})
+        case = case.model_copy(update={"agent_result": None, "evidence_check": None, "agent_trace": None,
+                                       "decision": None, "policy_precheck": None, "report_history": [*case.report_history, old]})
         return analyse_case(session, case, llm_for_case, reviewer_request=decision.reason)
 
     case = repo.update_case(session, case, CaseStatus.APPROVED, actor=reviewer, message=f"Approved {detail}")

@@ -10,6 +10,7 @@ from .alert import AlertIn
 from .attack import AttackTechnique
 from .common import StrictModel
 from .decision import Decision
+from .five_agents import FiveAgentTrace
 from .intel import IntelResult
 from .response import ActionResult, PolicyDecision, PostActionCheck, Rollback
 
@@ -83,6 +84,8 @@ class Case(StrictModel):
     agent_result: AgentResult | None = None
     agent_model: str | None = None
     evidence_check: EvidenceCheck | None = None
+    agent_trace: FiveAgentTrace | None = Field(default=None, description="Phase 3: what each agent did "
+                                                                         "(AGENT_MODE=five); None for the single agent")
     report_version: int = Field(default=0, description="1 for the first report, +1 each time the agent re-analyses")
     report_created_at: datetime | None = None
     policy_precheck: PolicyDecision | None = Field(

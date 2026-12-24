@@ -35,6 +35,15 @@ Only mark something **Done** when it is implemented and tested.
 | 12 | Measure hallucinations: planted-error catch rate, live repeat runs | Done: `scripts/evaluate.py planted` (56 of 56 planted mistakes caught, 28 of 56 before Day 10, 0 false alarms) and `evaluate.py live --repeat N`. Team's live run still to do |
 | 13 | Prompt fixes from live results, dashboard grounding view | Planned (waiting for the team's live run) |
 
+## Five agents (Phase 3, Dec 24 onward)
+
+| Step | Goal | Status |
+| --- | --- | --- |
+| 1 | Triage, Investigation, Correlation, Verifier and Reporting agents behind `AGENT_MODE=five`; single agent stays the default | Done with offline answers: all 17 scenarios and the lab/Wazuh tests pass in five-agent mode. **Not yet run with real Gemini** |
+| 2 | Compare both versions: `evaluate.py live --agents five`, `evaluate.py compare` | Done, waiting for the team's live runs |
+| 3 | Dashboard: what each agent did, rejected claims, the Verifier's verdict on each claim | Done |
+| 4 | Live comparison, then prompt fixes if needed, then decide which version is the default | To do (needs a Gemini key) |
+
 ## Beyond the demo (Dec 16 onward)
 
 | Day | Goal | Status |

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { type LiveEvent, throttle, useLiveEvents } from '../live'
 import { api } from '../api'
+import { AgentTrail, VERDICT_TONE, verdictLabel } from '../components/AgentTrail'
 import { ApprovalPanel } from '../components/ApprovalPanel'
 import { canUndo, RollbackPanel } from '../components/RollbackPanel'
 import { AttackTimeline } from '../components/AttackTimeline'
@@ -58,6 +59,7 @@ export function CaseDetail({ id, back }: { id: string; back: () => void }) {
   if (error && !c) return <p className="alert bad">{error}</p>
   if (!c) return <p className="muted">Loading case...</p>
   const r = c.agent_result
+  const verdicts = Object.fromEntries((c.agent_trace?.verdicts ?? []).map(v => [v.claim_id, v]))
 
   return (
     <>
@@ -159,16 +161,21 @@ export function CaseDetail({ id, back }: { id: string; back: () => void }) {
             {c.evidence_check?.warnings?.map(w => <p key={w} className="alert warn">Warning: {w}</p>)}
           </section>
 
+          {c.agent_trace && <AgentTrail trace={c.agent_trace} offline={c.agent_model === 'fake'} highlight={highlight} />}
+
           <section className="card">
             <h2>Claims</h2>
             <table>
-              <thead><tr><th>#</th><th>Type</th><th>Claim</th><th>Supported by</th><th>Contradicted by</th></tr></thead>
+              <thead><tr><th>#</th><th>Type</th><th>Claim</th>{c.agent_trace && <th>Verifier</th>}<th>Supported by</th><th>Contradicted by</th></tr></thead>
               <tbody>
                 {r.claims.map(cl => (
                   <tr key={cl.claim_id}>
                     <td>{cl.claim_id}{c.evidence_check?.flagged_claim_ids?.includes(cl.claim_id) && <> <Tag tone="bad">check failed</Tag></>}</td>
                     <td><Tag tone={CLAIM_TONE[cl.claim_type]}>{cl.claim_type}</Tag></td>
                     <td>{cl.statement}</td>
+                    {c.agent_trace && <td>{verdicts[cl.claim_id]
+                      ? <span title={verdicts[cl.claim_id].reason}><Tag tone={VERDICT_TONE[verdicts[cl.claim_id].status]}>{verdictLabel(verdicts[cl.claim_id].status)}</Tag></span>
+                      : <span className="muted small">advice, not checked</span>}</td>}
                     <td><Ids ids={cl.evidence_event_ids} highlight={highlight} /></td>
                     <td><Ids ids={cl.contradicting_event_ids} highlight={highlight} /></td>
                   </tr>

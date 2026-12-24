@@ -67,6 +67,18 @@ export interface EvidenceCheck {
   valid: boolean; cited_event_ids: string[]; missing_event_ids: string[]; problems: string[]; warnings: string[]; flagged_claim_ids?: string[]
 }
 
+// Phase 3: five agents (null for the single agent)
+export type ClaimStatus = 'verified' | 'partially_supported' | 'unsupported' | 'contradicted' | 'insufficient_evidence'
+export interface ClaimVerdict {
+  claim_id: string; claim_type: Claim['claim_type']; statement: string; evidence_event_ids: string[]
+  status: ClaimStatus; decided_by: string; reason: string; round: number
+}
+export interface FiveAgentTrace {
+  triage: { alert_category: string; preliminary_severity: Severity; missing_context: string[]; questions: string[] }
+  stages: { agent: string; round: number; llm_calls: number; seconds: number; errors: string[] }[]
+  verdicts: ClaimVerdict[]; rejected: ClaimVerdict[]; code_fixes: string[]
+}
+
 export type DecisionType = 'approve' | 'reject' | 'request_more_evidence' | 'escalate'
 
 export interface Decision {
@@ -85,6 +97,7 @@ export interface Case {
   attack_techniques?: AttackTechnique[]
   agent_result: AgentResult | null; agent_model: string | null
   evidence_check: EvidenceCheck | null; decision: Decision | null
+  agent_trace?: FiveAgentTrace | null
   report_version: number; report_created_at: string | null
   policy_precheck: { allowed: boolean; reason: string } | null
   report_history: ReportVersion[]
@@ -166,12 +179,13 @@ export interface Accuracy { correct: number; judged: number }
 export interface SavedRun { file: string; summary: Record<string, unknown> & {
   severity_accuracy?: Accuracy; action_accuracy?: Accuracy; key_evidence_recall?: Accuracy
   runs?: number; answered?: number; first_try_pass?: number; expectations_met?: number
+  case_failures?: number; avg_llm_calls?: number; avg_seconds?: number
   planted?: number; caught?: number; false_alarms?: number; clean_answers?: number } }
 export interface Evaluation {
   cases: { all: EvalRates; by_source: Record<string, EvalRates> }
   times_seconds: Record<'detect' | 'analyse' | 'decide' | 'contain', TimeSummary>
   human_baseline: { analyse: number | null; contain: number | null; note: string }
-  saved: { planted: SavedRun | null; live: SavedRun | null; canned: SavedRun | null }
+  saved: { planted: SavedRun | null; live: SavedRun | null; live_five: SavedRun | null; canned: SavedRun | null }
 }
 
 // Day 26: overview and health

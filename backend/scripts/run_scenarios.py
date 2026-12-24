@@ -18,16 +18,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from fastapi.testclient import TestClient  # noqa: E402
 
 from app.config import settings  # noqa: E402
-from app.llm import FakeLLM  # noqa: E402
 from app.main import create_app  # noqa: E402
-from app.orchestrator.llm_provider import default_llm_for_case  # noqa: E402
+from app.orchestrator.llm_provider import default_llm_for_case, offline_llm  # noqa: E402
 from app.scenario_runner import run_scenario  # noqa: E402
 from app.scenarios import list_scenarios  # noqa: E402
 
 
 def canned(case):
     text = (settings.scenarios_dir / case.log_source / "fake_agent_output.json").read_text(encoding="utf-8")
-    return FakeLLM(lambda system, prompt: text)
+    return offline_llm(lambda prompt: text)
 
 
 def main() -> int:

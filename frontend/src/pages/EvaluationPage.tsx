@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api } from '../api'
 import { duration } from '../components/MetricsBar'
 import { throttle, useLiveEvents } from '../live'
-import type { Accuracy, EvalRates, Evaluation } from '../types'
+import type { Accuracy, EvalRates, Evaluation, SavedRun } from '../types'
 
 const pct = (v: number | null) => (v === null ? '-' : `${v.toFixed(v % 1 ? 1 : 0)}%`)
 const frac = (a: number, b: number) => (b ? `${a} of ${b}` : 'no data yet')
@@ -42,6 +42,32 @@ function Acc({ label, a }: { label: string; a?: Accuracy }) {
   if (!a) return null
   const v = a.judged ? (100 * a.correct) / a.judged : null
   return <li><strong>{label}:</strong> {frac(a.correct, a.judged)} ({pct(v)})</li>
+}
+
+/** Phase 3: latest live run of each version. Only like-for-like rows (docs/FIVE_AGENTS.md says why). */
+function Versions({ single, five }: { single: SavedRun; five: SavedRun }) {
+  const a = single.summary, b = five.summary
+  const acc = (x?: Accuracy) => (x ? `${frac(x.correct, x.judged)} (${pct(x.judged ? (100 * x.correct) / x.judged : null)})` : '-')
+  const met = (s: SavedRun['summary']) => acc({ correct: s.expectations_met ?? 0, judged: s.runs ?? 0 })
+  const rows: [string, string, string][] = [
+    ['Severity', acc(a.severity_accuracy), acc(b.severity_accuracy)],
+    ['Proposed action and target', acc(a.action_accuracy), acc(b.action_accuracy)],
+    ['Cites all the key evidence', acc(a.key_evidence_recall), acc(b.key_evidence_recall)],
+    ['All expectations met', met(a), met(b)],
+    ['Ended with no report', frac(a.case_failures ?? 0, a.runs ?? 0), frac(b.case_failures ?? 0, b.runs ?? 0)],
+    ['Seconds per case', String(a.avg_seconds ?? '-'), String(b.avg_seconds ?? '-')],
+    ['AI calls per report', String(a.avg_llm_calls || '-'), String(b.avg_llm_calls || '-')],
+  ]
+  return (
+    <section className="card">
+      <h2>Single agent and five agents</h2>
+      <table>
+        <thead><tr><th>Measure</th><th>Single agent</th><th>Five agents</th></tr></thead>
+        <tbody>{rows.map(([l, x, y]) => <tr key={l}><td>{l}</td><td>{x}</td><td>{y}</td></tr>)}</tbody>
+      </table>
+      <p className="muted small">Latest live runs: {single.file} and {five.file}.{a.runs !== b.runs && ' They have a different number of runs, so compare the percentages with care.'}</p>
+    </section>
+  )
 }
 
 export function EvaluationPage() {
@@ -120,6 +146,7 @@ export function EvaluationPage() {
         </ul> : <p className="muted">Not run yet: <code>python scripts/evaluate.py live --repeat 3</code></p>}
         {d.saved.planted && <p><strong>Planted mistakes caught:</strong> {frac(d.saved.planted.summary.caught ?? 0, d.saved.planted.summary.planted ?? 0)}, false alarms {d.saved.planted.summary.false_alarms ?? 0} <span className="muted small">({d.saved.planted.file})</span></p>}
       </section>
+      {d.saved.live && d.saved.live_five && <Versions single={d.saved.live} five={d.saved.live_five} />}
     </>
   )
 }
