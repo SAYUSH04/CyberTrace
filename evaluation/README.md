@@ -37,6 +37,9 @@ Runs every scenario through the whole pipeline several times (10 s apart to stay
 It also counts which rules the first answers broke most, which tells us what to fix in the prompt.
 The same scenario can give different answers each run, so use `--repeat 3` or more before drawing conclusions.
 
+Phase 3: `live --agents five` tests the five-agent version and `compare` puts the latest run of each version side by
+side. See [docs/FIVE_AGENTS.md](../docs/FIVE_AGENTS.md) for which rows are a fair comparison.
+
 ## 3. Real cases and the project report (Day 25)
 
 The dashboard's **Evaluation** page (and `GET /api/evaluation`) measures every case in the database,

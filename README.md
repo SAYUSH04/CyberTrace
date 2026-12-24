@@ -18,9 +18,10 @@ alert -> normalise -> fetch related logs -> AI agent (Gemini) -> check cited eve
       -> simulated action (or a real change in the Docker lab) -> post-action check -> closed
 ```
 
-One AI agent does the analysis. Plain code does everything else: it checks that every event the agent cites exists,
-enforces the approval rule, simulates the action and keeps the audit log. In Phase 3 the single agent is split into
-five (triage, investigation, correlation, verifier, reporting) to reduce hallucination.
+By default one AI agent does the analysis; `AGENT_MODE=five` uses five agents instead. Plain code does everything else: it checks that every event the agent cites exists,
+enforces the approval rule, simulates the action and keeps the audit log. The five agents (triage, investigation,
+correlation, verifier, reporting) are meant to reduce hallucination; they are built and tested offline, but their live
+accuracy is not measured yet. See [docs/FIVE_AGENTS.md](docs/FIVE_AGENTS.md).
 
 ## Folder layout
 
@@ -31,6 +32,7 @@ five (triage, investigation, correlation, verifier, reporting) to reduce halluci
 | `backend/app/db/` | SQLite models (Day 2) |
 | `backend/app/ingestion/` | Validation and normalisation (Day 2) |
 | `backend/app/agents/single/` | The one MVP agent (Day 3) |
+| `backend/app/agents/five.py` | The five-agent workflow (Phase 3); each agent has its own folder with `prompt.md` and `agent.py` |
 | `backend/app/llm/` | Gemini client and fake client (Day 3) |
 | `backend/app/tools/` | Log search, threat-intel stub (Days 2-3) |
 | `backend/app/evidence/` | Event-ID checker (Day 3) |
@@ -75,7 +77,7 @@ Run these from the `backend` folder:
 
 ```bash
 cd backend
-pytest                              # expected: 346 passed
+pytest                              # expected: 393 passed
 ruff check .                        # expected: All checks passed!
 python scripts/check_scenarios.py   # expected: OK    a_suspicious_login: 12 events, 3 post-action events
 python scripts/check_gemini.py      # expected: OK  model=... and a small JSON answer
