@@ -14,6 +14,12 @@ class LabUnavailable(RuntimeError):
     """Docker is missing or the lab container is not running."""
 
 
+# What docker prints when the container or Docker itself is not running. Newer versions say "failed to connect to the
+# docker API" where older ones said "Cannot connect to the Docker daemon".
+NOT_RUNNING = ("No such container", "is not running", "Cannot connect to the Docker daemon",
+               "failed to connect to the docker API")
+
+
 @dataclass
 class CommandResult:
     returncode: int
@@ -33,8 +39,7 @@ def _docker_exec(container: str, command: list[str], timeout: float = 30) -> Com
     except subprocess.TimeoutExpired as exc:
         raise LabUnavailable(f"docker exec {container} timed out after {timeout:.0f} s") from exc
     output = (done.stdout or "") + (done.stderr or "")
-    if done.returncode != 0 and ("No such container" in output or "is not running" in output
-                                 or "Cannot connect to the Docker daemon" in output):
+    if done.returncode != 0 and any(text in output for text in NOT_RUNNING):
         raise LabUnavailable(f"lab container {container} is not running ({output.strip()}); "
                              "start the lab with: python scripts/lab.py up")
     return CommandResult(done.returncode, output)

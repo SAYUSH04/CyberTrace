@@ -178,12 +178,16 @@ def to_event(number: int, alert: dict) -> NormalisedEvent:
             message += f" (group {win.get('targetUserName')})"
         if event_type == "malware_detected":
             message += f" ({win.get('threat Name') or win.get('threatName') or 'unknown threat'})"
+    # Windows alerts often repeat the message as the rule's description: say it once
+    rule_text = f"Wazuh rule {rule['id']}, level {rule['level']}"
+    if message != rule["description"]:
+        rule_text += f": {rule['description']}"
     return NormalisedEvent(
         event_id=f"E{FIRST_ID + number}", timestamp=_timestamp(alert), source="wazuh", event_type=event_type,
         outcome=outcome, principal=principal,
         asset_id=host or alert.get("predecoder", {}).get("hostname") or alert.get("agent", {}).get("name"),
         source_ip=source_ip, destination=data.get("dstip") or None, process=process, file_path=file_path,
-        message=f"{message} [Wazuh rule {rule['id']}, level {rule['level']}: {rule['description']}]",
+        message=f"{message} [{rule_text}]",
         severity_original=str(rule["level"]),
         raw={"wazuh_id": alert.get("id"), "rule_id": rule["id"], "level": rule["level"], "groups": rule["groups"],
              "mitre": rule.get("mitre", {}).get("id", []), "full_log": full_log,

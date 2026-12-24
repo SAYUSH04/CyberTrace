@@ -154,7 +154,9 @@ Open `~/projects/CyberTrace/.env` (for example `code ~/projects/CyberTrace/.env`
 ones that are missing):
 
 ```ini
-LLM_PROVIDER=gemini
+DATA_MODE=live                  # real data (the default)
+HOST_MONITOR=off                # Wazuh already watches this laptop; on would open a second case for the same attack
+LLM_PROVIDER=gemini             # required: real computers never get canned answers
 MONITOR_ENABLED=true            # cases appear by themselves, no button press
 WAZUH_AR_HOSTS=laptop-a         # the ONLY laptop CyberTrace may change
 BLOCKABLE_INTERNAL_IPS=192.168.1.35   # Laptop B's IP from step 1.2
@@ -179,9 +181,14 @@ cd ~/projects/CyberTrace/frontend && npm run dev
 Open http://localhost:5173 in Windows. When you approve or undo, the form asks for the reviewer name and
 password: use `REVIEWER_USERNAME` / `REVIEWER_PASSWORD` from `.env`.
 
-**It worked if** the **Health** page shows Gemini and Wazuh as OK. Also check Gemini from WSL:
+Leave the dashboard on the **Real computers** tab (the default): the case about Laptop A appears there.
+
+**It worked if** the **System health** page shows Gemini and Wazuh as OK. Also check Gemini from WSL:
 `python scripts/check_gemini.py`.
 
+> CyberTrace runs at most 20 automatic analyses an hour, to protect the free Gemini quota. If you rehearse many times
+> in a row, cases can wait; raise `MONITOR_MAX_ANALYSES_PER_HOUR` in `.env` for that day.
+>
 > If you change `.env` later, stop uvicorn (`Ctrl + C`) and start it again: it reads `.env` only at start.
 > If Laptop B's IP changes (new network), update `BLOCKABLE_INTERNAL_IPS` and restart uvicorn.
 
@@ -226,12 +233,17 @@ about 2 seconds after each wrong password, so this takes 30 to 60 seconds.
 ### 7.3 Wazuh alerts, CyberTrace opens the case
 
 After 8 or more failures within 4 minutes, Wazuh raises rule **60204 "Multiple Windows Logon Failures"**
-(level 10). Within a few seconds the dashboard shows a new case about `laptop-a` and `192.168.1.35`, and Gemini
+(level 10). Within a few seconds the dashboard (**Real computers** tab) shows a new case about `laptop-a` and `192.168.1.35`, and Gemini
 analyses it (10 to 30 s). Open the case. Show the audience:
 
 - the timeline of failed logons, each with its Wazuh event,
 - the ATT&CK technique (brute force), and that every claim cites an event ID,
-- the proposed action: **block_ip 192.168.1.35**, and the policy check "permitted: listed in BLOCKABLE_INTERNAL_IPS".
+- the proposed action: **block_ip 192.168.1.35**, and the audit log line "Blocking internal IP 192.168.1.35 is permitted: the team listed it in
+  BLOCKABLE_INTERNAL_IPS (a demo laptop)".
+
+Wait until Laptop B's loop has finished and the case says **Needs Review** before you approve. While the attack is still
+growing, CyberTrace may analyse the case again, and it refuses a decision on the older report. Reload and decide again
+if that happens.
 
 ### 7.4 Approve: Laptop A blocks Laptop B
 
@@ -266,7 +278,8 @@ action**. Then on Laptop B, `Test-NetConnection 192.168.1.20 -Port 445` shows `T
 | --- | --- | --- |
 | Laptop B shows `System error 53` (network path not found) before the block | Laptop B cannot reach port 445 | Step 1 again (profile Private, firewall rule, same Wi-Fi, try a hotspot). |
 | No case appears | Did Wazuh get the events? In WSL: `docker exec ct-lab-wazuh grep -c '"id":"60204"' /var/ossec/logs/alerts/alerts.json` | `0`: run the attack again (needs 8+ failures within 4 minutes). Still `0`: check `docker exec ct-lab-wazuh grep -c '"eventID":"4625"' /var/ossec/logs/alerts/alerts.json`; if that is also `0`, the agent is not sending (step 3) or auditing is off (`auditpol` in step 1.1). |
-| Wazuh has 60204 but still no case | Is the monitor on? | `MONITOR_ENABLED=true` in `.env` and restart uvicorn, or click **Pull Wazuh alerts** on the Lab panel. |
+| Wazuh has 60204 but still no case | Is the monitor on? | `MONITOR_ENABLED=true` in `.env` and restart uvicorn, or click **Pull Wazuh alerts** in the Attack lab box on the **Cases** page (it shows while the lab is running). Check too that the **Real computers** tab is selected. |
+| Two cases for the same attack | `HOST_MONITOR` is on, so CyberTrace also read the Windows log itself | Use the Wazuh case (its alert name starts with "Wazuh 60204"): only that one can really block. Set `HOST_MONITOR=off` and restart uvicorn. |
 | Case is FAILED | The case shows the error | Usually Gemini: `python scripts/check_gemini.py`. Then click **Run the agent again** on the case. |
 | The AI proposes something else (escalate, disable_account) | Is Laptop B's IP exactly in `BLOCKABLE_INTERNAL_IPS`, and did you restart uvicorn? | Fix `.env`, restart, then write in the reason box "Laptop B (192.168.1.35) is still guessing passwords. Is block_ip appropriate?" and click **Request more evidence** |
 | Approve refused: "internal address" | `BLOCKABLE_INTERNAL_IPS` missing or a different IP | Same as above: the IP in the case must match `.env` exactly. |

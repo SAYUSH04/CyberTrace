@@ -88,7 +88,7 @@ automatically (leave `GEMINI_API_KEY` out of `.env`, or leave the placeholder th
 
 ```bash
 cd backend
-pytest                                # expected: 151 passed
+pytest                                # expected: all passed, 0 failed
 ruff check .                          # expected: All checks passed!
 python scripts/run_scenarios.py       # expected last line: All scenarios passed.
 python scripts/check_gemini.py        # only with a key: OK  model=...
@@ -101,7 +101,7 @@ In `.env` set `LLM_PROVIDER=gemini`, then from `backend` with the venv active:
 ```bash
 git checkout main && git pull         # get the latest fixes first
 python scripts/check_gemini.py        # expected: OK  model=gemini-3.5-flash-lite (or the fallback model)
-python scripts/run_scenarios.py --live                      # all 7 scenarios, 10 s apart
+python scripts/run_scenarios.py --live                      # all 17 scenarios, 10 s apart
 python scripts/run_scenarios.py --live h_prompt_injection   # just one scenario again
 ```
 

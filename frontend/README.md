@@ -19,7 +19,7 @@ Open http://localhost:5173. Vite forwards every `/api/...` call to the backend o
 
 | Page | What it shows |
 | --- | --- |
-| Case list (`#/`) | All cases, newest first; cases waiting for review are marked. "Submit scenario alert" starts a new case. |
+| Case list (`#/`) | All cases, newest first; cases waiting for review are marked. The tabs switch between real computers, the attack lab and practice cases. "Submit scenario alert" is there only with `DATA_MODE=demo`. |
 | Case detail (`#/cases/<id>`) | Decision panel (when waiting for review), outcome, summary, confidence, proposed action, evidence check, claims with clickable evidence IDs, timeline, unknowns, threat intel, related log events, audit log |
 
 The reviewer login is the `REVIEWER_USERNAME` / `REVIEWER_PASSWORD` from the backend's `.env`. The approval

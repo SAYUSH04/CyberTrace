@@ -3,11 +3,13 @@
 Agentic AI system for cybersecurity incident investigation and response, with human approval before any action.
 Final-year B.Tech project, MES College of Engineering, Kuttippuram (2026-27).
 
-> **Status (Dec 2026):** the one-agent MVP is complete: alert, AI report, evidence check, human approval in the dashboard,
-> simulated action and post-action check, with 7 scenarios (A, C, D, E, F, G, H) passing end to end.
-> Every pull request runs the tests automatically (GitHub Actions). Not yet tested with a real Gemini key.
+> **Status (Dec 2026):** the one-agent version is complete: alert, AI report, evidence check, human approval in the
+> dashboard, action and post-action check. It works on real computers, a Docker attack lab and 17 practice scenarios, and
+> was measured with real Gemini on the practice scenarios (20 Dec). The live-data prompts and the five-agent version have
+> not been run with real Gemini yet. Every pull request runs the tests automatically (GitHub Actions).
 >
-> **New here?** Follow [docs/SETUP.md](docs/SETUP.md). **Presenting?** Use [docs/DEMO.md](docs/DEMO.md).
+> **New here?** Follow [docs/SETUP.md](docs/SETUP.md). **Presenting?** Use [docs/DEMO.md](docs/DEMO.md)
+> (one laptop) or [docs/LIVE_LAPTOP_DEMO.md](docs/LIVE_LAPTOP_DEMO.md) (two laptops).
 > Nothing below "Planned" is implemented yet. See [docs/status.md](docs/status.md).
 
 ## What the MVP does
