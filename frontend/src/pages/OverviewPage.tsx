@@ -78,10 +78,10 @@ export function OverviewPage() {
         <section className="card"><h2>By source</h2><HBars data={Object.entries(d.by_source).map(([label, value]) => ({ label, value }))} /></section>
       </div>
       <div className="grid3">
-        <section className="card"><h2>Top attacking IPs</h2><HBars color="#ff8a3d" data={d.top_ips.map(([label, value]) => ({ label, value }))} render={l => <code>{l}</code>} /></section>
+        <section className="card"><h2>Top attacking IPs</h2><HBars color="var(--chart-2)" data={d.top_ips.map(([label, value]) => ({ label, value }))} render={l => <code>{l}</code>} /></section>
         <section className="card"><h2>Most targeted hosts</h2><HBars data={d.top_hosts.map(([label, value]) => ({ label, value }))} /></section>
         <section className="card"><h2>Top ATT&amp;CK techniques</h2>
-          <HBars color="#a78bfa" data={d.top_techniques.map(t => ({ label: `${t.id} ${t.name}`, value: t.cases }))}
+          <HBars color="var(--chart-4)" data={d.top_techniques.map(t => ({ label: `${t.id} ${t.name}`, value: t.cases }))}
             render={l => <a href={`https://attack.mitre.org/techniques/${l.split(' ')[0].replace('.', '/')}/`} target="_blank" rel="noreferrer">{l}</a>} /></section>
       </div>
       <section className="card">
