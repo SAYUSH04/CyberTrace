@@ -210,6 +210,7 @@ def test_single_agent_stays_the_default(client):
     assert Settings.model_fields["agent_mode"].default == "single"
     case = client.post(f"/api/scenarios/{A}/submit").json()
     assert case["agent_trace"] is None
+    assert Settings(agent_mode=" Five ").agent_mode == "five"
     with pytest.raises(ValidationError):
         Settings(agent_mode="fiev")
 

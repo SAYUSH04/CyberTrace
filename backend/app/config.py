@@ -100,6 +100,11 @@ class Settings(BaseSettings):
     reviewer_username: str = "reviewer"
     reviewer_password: str = "change-me"
 
+    @field_validator("agent_mode", mode="before")
+    @classmethod
+    def _tidy_mode(cls, value: str) -> str:
+        return str(value).strip().lower() or "single"  # "Five" or a stray space still works; a typo is an error
+
     @field_validator("gemini_api_key", "gemini_model", "gemini_fallback_model", "abuseipdb_api_key", "virustotal_api_key", "otx_api_key", "abusech_api_key")
     @classmethod
     def _ignore_placeholder(cls, value: str) -> str:
