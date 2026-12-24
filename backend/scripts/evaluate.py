@@ -5,6 +5,8 @@ From the backend folder (venv active):
     python scripts/evaluate.py live --repeat 3          # each scenario 3 times with the LLM from .env
     python scripts/evaluate.py live --canned            # same, with canned answers (quick sanity check)
     python scripts/evaluate.py live a_suspicious_login --repeat 5
+    python scripts/evaluate.py live --agents five       # Phase 3: the five-agent version (5 to 8 calls per case)
+    python scripts/evaluate.py compare                  # latest single-agent and five-agent live runs side by side
     python scripts/evaluate.py report                   # Day 25: one table for the project report, from the
                                                         # cases in cybertrace.db plus the latest saved runs
 
@@ -25,9 +27,9 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from app.config import REPO_ROOT, settings  # noqa: E402
 from app.evaluation import live, planted  # noqa: E402
-from app.llm import FakeLLM, LLMError, describe_gemini_setup, get_llm  # noqa: E402
+from app.llm import LLMError, describe_gemini_setup, get_llm  # noqa: E402
 from app.main import create_app  # noqa: E402
-from app.orchestrator.llm_provider import default_llm_for_case  # noqa: E402
+from app.orchestrator.llm_provider import default_llm_for_case, offline_llm  # noqa: E402
 from app.scenarios import list_scenarios  # noqa: E402
 
 RESULTS = REPO_ROOT / "evaluation" / "results"
@@ -35,7 +37,7 @@ RESULTS = REPO_ROOT / "evaluation" / "results"
 
 def canned(case):
     text = (settings.scenarios_dir / case.log_source / "fake_agent_output.json").read_text(encoding="utf-8")
-    return FakeLLM(lambda system, prompt: text)
+    return offline_llm(lambda prompt: text)
 
 
 def save(stem: str, markdown: str, data) -> None:
@@ -43,6 +45,14 @@ def save(stem: str, markdown: str, data) -> None:
     (RESULTS / f"{stem}.md").write_text(markdown, encoding="utf-8")
     (RESULTS / f"{stem}.json").write_text(json.dumps(data, indent=2, default=str), encoding="utf-8")
     print(f"\nSaved evaluation/results/{stem}.md and .json")
+
+
+def latest(kind: str) -> dict | None:
+    files = sorted(RESULTS.glob(f"*-{kind}.json"))
+    if not files:
+        return None
+    print(f"{kind}: {files[-1].name}")
+    return json.loads(files[-1].read_text(encoding="utf-8"))["summary"]
 
 
 def _pct(v) -> str:
@@ -104,8 +114,11 @@ def main() -> int:
     p_live.add_argument("scenarios", nargs="*")
     p_live.add_argument("--repeat", type=int, default=3)
     p_live.add_argument("--canned", action="store_true", help="use canned answers instead of the LLM")
+    p_live.add_argument("--agents", choices=["single", "five"], default=settings.agent_mode,
+                        help="which version to test (default: AGENT_MODE from .env)")
+    sub.add_parser("compare", help="Phase 3: latest single-agent and five-agent live runs side by side")
     sub.add_parser("report", help="one Markdown summary for the project report (Day 25)")
-    p_live.add_argument("--pause", type=float, default=None, help="seconds between runs (default 10 live, 0 canned)")
+    p_live.add_argument("--pause", type=float, default=None, help="seconds between runs (default 10 live, 20 live with five agents, 0 canned)")
     args = parser.parse_args()
     stamp = datetime.now().strftime("%Y-%m-%d-%H%M")
 
@@ -117,6 +130,18 @@ def main() -> int:
         save(f"{stamp}-report", md, data)
         return 0
 
+    if args.command == "compare":
+        single, five = latest("live"), latest("live-five")
+        if not single or not five:
+            print("Need one live run of each version first, with the same --repeat:\n"
+                  "  python scripts/evaluate.py live --agents single --repeat 1\n"
+                  "  python scripts/evaluate.py live --agents five --repeat 1")
+            return 1
+        md = live.compare(single, five)
+        print("\n" + md)
+        save(f"{stamp}-compare", md, {"single": single, "five": five})
+        return 0
+
     if args.command == "planted":
         trials = planted.run_planted(args.scenarios or None)
         summary = planted.summarise(trials)
@@ -125,6 +150,7 @@ def main() -> int:
         save(f"{stamp}-planted", md, {"summary": summary, "trials": [asdict(t) for t in trials]})
         return 0 if summary["caught"] == summary["planted"] and not summary["false_alarms"] else 1
 
+    settings.agent_mode = args.agents
     using_llm = not args.canned
     if using_llm and settings.llm_provider != "gemini":
         print(f"LLM_PROVIDER is {settings.llm_provider!r}, not 'gemini': running with canned answers instead.")
@@ -137,19 +163,26 @@ def main() -> int:
         except LLMError as exc:
             print(f"\nERROR: the test call to Gemini failed, so no runs were started.\n{exc}")
             return 1
-    pause = args.pause if args.pause is not None else (10.0 if using_llm else 0.0)
+    live_pause = 20.0 if args.agents == "five" else 10.0  # five agents make 5+ calls a run: stay under the per-minute limit
+    pause = args.pause if args.pause is not None else (live_pause if using_llm else 0.0)
     scenarios = args.scenarios or list_scenarios()
-    print(f"{len(scenarios)} scenarios x {args.repeat} runs, {'live ' + settings.gemini_model if using_llm else 'canned'}"
+    cases = len(scenarios) * args.repeat
+    if using_llm and args.agents == "five":
+        print(f"Five agents: about {5 * cases} to {8 * cases} Gemini calls for these {cases} runs, plus a few retries. "
+              "Check your quota first; --repeat 1 is the cheapest full test.\n")
+    print(f"{len(scenarios)} scenarios x {args.repeat} runs, {args.agents} agent mode, {'live ' + settings.gemini_model if using_llm else 'canned'}"
           f"{f', {pause:g} s apart' if pause else ''}\n")
     with tempfile.TemporaryDirectory() as tmp:
         app = create_app(f"sqlite:///{Path(tmp) / 'eval.db'}", default_llm_for_case if using_llm else canned)
         with TestClient(app) as client:
             runs = live.run_repeated(client, scenarios, args.repeat, pause)
-    summary = live.summarise(runs)
-    title = f"Repeat runs, {'live' if using_llm else 'canned'}, {datetime.now():%d %b %Y}"
+    summary = {**live.summarise(runs), "agent_mode": args.agents}
+    title = f"Repeat runs, {args.agents} agent mode, {'live' if using_llm else 'canned'}, {datetime.now():%d %b %Y}"
     md = live.to_markdown(summary, title)
     print("\n" + md)
-    save(f"{stamp}-{'live' if using_llm else 'canned'}", md, {"summary": summary, "runs": [asdict(r) for r in runs]})
+    # "-five" keeps these apart from the single agent's results, which stay the baseline on the Evaluation page
+    kind = ("live" if using_llm else "canned") + ("-five" if args.agents == "five" else "")
+    save(f"{stamp}-{kind}", md, {"summary": summary, "runs": [asdict(r) for r in runs]})
     return 0
 
 

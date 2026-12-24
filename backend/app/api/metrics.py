@@ -98,6 +98,7 @@ def evaluation(session: Session = Depends(get_session)) -> dict:
                           for k in ("detect", "analyse", "decide", "contain")},
         "human_baseline": human_baseline(),
         "saved": {"planted": _latest_saved("planted"), "live": _latest_saved("live"),
+                  "live_five": _latest_saved("live-five"),
                   "canned": _latest_saved("canned")},
     }
 

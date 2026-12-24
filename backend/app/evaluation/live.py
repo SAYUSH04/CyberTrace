@@ -41,6 +41,10 @@ class Run:
     severity_ok: bool | None = None
     action_ok: bool | None = None
     key_evidence_ok: bool | None = None
+    # Phase 3: cost of the first report, and claims the five agents rejected before writing it
+    llm_calls: int = 0
+    rejected_by_code: int = 0
+    rejected_by_verifier: int = 0
 
 
 def _rule(problem: str) -> str:
@@ -91,6 +95,11 @@ def _one(client: TestClient, name: str, attempt: int) -> Run:
     first_answer = retry["data"]["first_answer"] if retry else final_answer
     first_check = retry["data"] if retry else final
 
+    report = audit[first_report]["data"]
+    run.llm_calls = report.get("llm_calls", 0)
+    rejected = (report.get("agent_trace") or {}).get("rejected", [])
+    run.rejected_by_code = sum(v["decided_by"] == "code" for v in rejected)
+    run.rejected_by_verifier = len(rejected) - run.rejected_by_code
     run.first_valid = retry is None
     run.final_valid = final["valid"]
     run.first_problems = first_check.get("problems", [])
@@ -155,12 +164,49 @@ def summarise(runs: list[Run]) -> dict:
         "final_cited_claims": sum(r.final_cited_claims for r in answered),
         "avg_seconds": round(sum(r.seconds for r in runs) / len(runs), 1) if runs else 0,
         "models": dict(models),
+        "avg_llm_calls": round(sum(r.llm_calls for r in answered) / len(answered), 1) if answered else 0,
+        "rejected_by_code": sum(r.rejected_by_code for r in answered),
+        "rejected_by_verifier": sum(r.rejected_by_verifier for r in answered),
         "problem_rules": dict(rules.most_common()),
         "errors": dict(errors.most_common()),
         "failed_checks": dict(failed.most_common()),
         "wrong_actions": dict(wrong_actions.most_common()),
         "by_scenario": by_scenario,
     }
+
+
+def _share(a: int, b: int) -> str:
+    return f"{a} of {b} ({100 * a / b:.0f}%)" if b else "n/a"
+
+
+def compare(single: dict, five: dict) -> str:
+    """Phase 3: the two versions side by side. Only the rows above the line are a fair contest: the
+    evidence check already ran inside the five-agent workflow, so its pass rate there is high by design."""
+    def acc(s: dict, key: str) -> str:
+        a = s.get(key) or {}
+        return _share(a.get("correct", 0), a.get("judged", 0))
+
+    rows = [("Runs", *(str(s["runs"]) for s in (single, five)))]
+    rows += [(label, acc(single, key), acc(five, key)) for label, key in (
+        ("Severity accuracy", "severity_accuracy"), ("Action accuracy", "action_accuracy"),
+        ("Cites all the key evidence", "key_evidence_recall"))]
+    rows += [("Scenario expectations met", *(_share(s["expectations_met"], s["runs"]) for s in (single, five))),
+             ("Ended with no report", *(_share(s["case_failures"], s["runs"]) for s in (single, five))),
+             ("Seconds per run", *(f"{s['avg_seconds']}" for s in (single, five))),
+             ("LLM calls per report", *(f"{s.get('avg_llm_calls') or 'not recorded'}" for s in (single, five)))]
+    lines = ["## Single agent and five agents, same scenarios", "", "| Metric | Single agent | Five agents |",
+             "| --- | --- | --- |", *(f"| {a} | {b} | {c} |" for a, b, c in rows)]
+    flagged = _share(single["first_flagged"], single["first_claims"])
+    lines += ["", "Unsupported claims (not a like-for-like comparison):", "",
+              f"- Single agent: {flagged} claims in first answers were flagged by the evidence check.",
+              f"- Five agents: {five.get('rejected_by_code', 0)} claims were rejected by the code checks and "
+              f"{five.get('rejected_by_verifier', 0)} by the Verifier agent before the report was written; "
+              f"{_share(five['first_flagged'], five['first_claims'])} were flagged in the report itself."]
+    if set(single["by_scenario"]) != set(five["by_scenario"]) or single["runs"] != five["runs"]:
+        lines += ["", "**Not a fair comparison yet:** the two runs used different scenarios or repeat counts."]
+    if set(single["models"]) != set(five["models"]):
+        lines += ["", f"**Different models:** {', '.join(single['models'])} and {', '.join(five['models'])}."]
+    return "\n".join(lines) + "\n"
 
 
 def to_markdown(s: dict, title: str) -> str:
@@ -186,6 +232,9 @@ def to_markdown(s: dict, title: str) -> str:
           for k, label in [("severity_accuracy", "Severity accuracy (within the expected range)"),
                            ("action_accuracy", "Action accuracy (an acceptable action and target)"),
                            ("key_evidence_recall", "Cites all the key evidence")] if k in s],
+        *([f"| LLM calls per report (average) | {s['avg_llm_calls']} |"] if s.get("avg_llm_calls") else []),
+        *([f"| Claims rejected before the report | {s['rejected_by_code']} by code checks, "
+           f"{s['rejected_by_verifier']} by the Verifier agent |"] if s.get("agent_mode") == "five" else []),
         f"| Scenario expectations met | {s['expectations_met']} of {s['runs']} ({pct(s['expectations_met'], s['runs'])}) |",
         "",
         "| Scenario | Runs | Expectations met | First try OK | OK after retry | No report |",
