@@ -300,3 +300,12 @@ tr.flash td { animation: flash 2s ease-out; }
   .shell { display: block; } :root, body, main { background: #fff; padding: 0; max-width: none; } .report { border: none; box-shadow: none; padding: 0; }
   table { page-break-inside: auto; } tr { page-break-inside: avoid; }
 }
+
+/* Day 28: real / lab / practice switch and the live events table */
+.origin-tabs { display: inline-flex; border: 1px solid var(--line-2); border-radius: 8px; overflow: hidden; flex-wrap: wrap; }
+.origin-tabs button { background: transparent; color: var(--muted); border: 0; border-radius: 0; padding: 7px 12px; font-weight: 550; box-shadow: none; }
+.origin-tabs button:hover { background: var(--raise); color: var(--text); }
+.origin-tabs button[aria-pressed="true"] { background: var(--raise); color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
+.origin-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.table-scroll { overflow-x: auto; }
+table.live-events tr { cursor: default; }

@@ -14,6 +14,9 @@ from ..tools.threat_intel import is_external_ip
 
 # Never act on these, whatever the agent or reviewer says.
 PROTECTED_ACCOUNTS = {"administrator", "admin", "root", "svc_backup"}
+# Day 28: Windows' own accounts, which show up in real logs. Machine accounts (PC-NAME$) are refused as well.
+PROTECTED_ACCOUNTS |= {"system", "local service", "network service", "localsystem", "defaultaccount", "guest",
+                       "wdagutilityaccount", "anonymous logon"}
 PROTECTED_HOSTS = {"dc-01", "fileserver-01"}
 # Day 15: killing these would break the machine or our own visibility.
 PROTECTED_PROCESSES = {"init", "systemd", "sshd", "rsyslogd", "journald", "dockerd", "containerd",
@@ -65,8 +68,12 @@ def check_policy(action: ProposedAction) -> PolicyDecision:
             return PolicyDecision(allowed=True, reason=f"Blocking external IP {t} is permitted")
         case ActionType.DISABLE_ACCOUNT | ActionType.RESET_PASSWORD:
             verb = "Disabling account" if action.action_type == ActionType.DISABLE_ACCOUNT else "Resetting the password of"
-            if (t or "").lower() in PROTECTED_ACCOUNTS:
+            name = (t or "").rsplit("\\", 1)[-1].lower()  # "PC\\Administrator" is Administrator
+            if name in PROTECTED_ACCOUNTS or name.endswith("$"):
                 return PolicyDecision(allowed=False, reason=f"{t} is a protected account")
+            if name.startswith("s-1-"):
+                return PolicyDecision(allowed=False, reason=f"{t} is a Windows security ID, not an account name; "
+                                                            "find out whose account it is first")
             return PolicyDecision(allowed=True, reason=f"{verb} {t} is permitted")
         case ActionType.ISOLATE_HOST:
             if (t or "").lower() in PROTECTED_HOSTS:

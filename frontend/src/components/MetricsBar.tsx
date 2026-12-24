@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api } from '../api'
 import { throttle, useLiveEvents } from '../live'
+import { useOrigin } from '../origin'
 import type { Metrics, TimeSummary } from '../types'
 
 export function duration(s: number | null): string {
@@ -12,10 +13,10 @@ export function duration(s: number | null): string {
 }
 
 const TILES: { key: keyof Metrics['times_seconds']; label: string; help: string }[] = [
-  { key: 'detect', label: 'Time to detect', help: 'attack seen in the logs → case opened (lab and Wazuh cases)' },
+  { key: 'detect', label: 'Time to detect', help: 'attack seen in the logs → case opened (attacks that happened while the monitor was on)' },
   { key: 'analyse', label: 'Time to analyse', help: 'case opened → first AI report' },
   { key: 'decide', label: 'Time to decide', help: 'report ready → human decision' },
-  { key: 'contain', label: 'Time to contain', help: 'attack seen → approved action done (lab and Wazuh cases)' },
+  { key: 'contain', label: 'Time to contain', help: 'attack seen → approved action done (attacks that happened while the monitor was on)' },
 ]
 
 function Tile({ label, help, t }: { label: string; help: string; t: TimeSummary }) {
@@ -30,7 +31,8 @@ function Tile({ label, help, t }: { label: string; help: string; t: TimeSummary 
 
 export function MetricsBar() {
   const [m, setM] = useState<Metrics | null>(null)
-  const load = useCallback(() => { api.metrics().then(setM).catch(() => setM(null)) }, [])
+  const origin = useOrigin()
+  const load = useCallback(() => { api.metrics(origin).then(setM).catch(() => setM(null)) }, [origin])
   useEffect(() => { load() }, [load])
   const reload = useMemo(() => throttle(load, 1000), [load])
   useLiveEvents(useCallback(() => reload(), [reload]))

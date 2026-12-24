@@ -4,6 +4,8 @@ export type CaseStatus =
   | 'RECEIVED' | 'ANALYSING' | 'NEEDS_REVIEW' | 'APPROVED' | 'REJECTED'
   | 'ACTION_EXECUTED' | 'ESCALATED' | 'CLOSED' | 'FAILED'
 
+// Day 28: real = a real computer, lab = our Docker attack lab, practice = a made-up scenario
+export type Origin = 'real' | 'lab' | 'practice'
 export type Severity = 'info' | 'low' | 'medium' | 'high' | 'critical' | 'unknown'
 export type ActionType = 'block_ip' | 'disable_account' | 'isolate_host' | 'kill_process' | 'quarantine_file'
   | 'reset_password' | 'escalate_to_analyst' | 'no_action'
@@ -107,6 +109,21 @@ export interface Case {
   post_action_check: { outcome: 'effective' | 'not_effective' | 'inconclusive' | 'not_applicable'
     explanation: string; evidence_event_ids: string[]; evidence_events: NormalisedEvent[]; checked_at: string } | null
   error: string | null; created_at: string; updated_at: string
+  evidence_scope?: { matching_events: number; given_to_agent: number; counts_by_type: Record<string, number> } | null
+  history?: {
+    watching_since?: string
+    earlier_successful_logins_of_user?: { user: string; total: number; from: Record<string, number> }
+    earlier_events_from_ip?: { ip: string; total: number; by_type: Record<string, number> }
+    earlier_cases?: { case_id: string; date: string; rule: string; in_common: string[]; proposed_action: string | null
+      human_decision: string; human_reason: string }[]
+  } | null
+  code_fixes?: string[]
+  origin?: Origin
+}
+
+export interface RecentEvents {
+  events: NormalisedEvent[]
+  sources: Record<string, { events: number; last_event_at: string; machines: number }>
 }
 
 export interface ReportVersion {
@@ -118,7 +135,7 @@ export interface ReportVersion {
 export interface CaseSummary {
   case_id: string; status: CaseStatus; rule_name: string; severity: Severity
   user: string | null; host: string | null; source_ip: string | null
-  related_events: number; created_at: string
+  related_events: number; created_at: string; origin: Origin
   response?: string | null; outcome?: string | null
 }
 
@@ -141,7 +158,7 @@ export interface WazuhSyncResult { wazuh_alerts: number; case_alerts: number; ne
 export interface LabDetectResult { log_events: number; alerts_found: number; new_case_ids: string[]; already_open: string[] }
 
 // Day 18: the live monitor (GET /api/monitor)
-export interface MonitorSource { available: boolean; events?: number; alerts?: number; new_cases?: number; read_ms?: number; error?: string }
+export interface MonitorSource { available: boolean; events?: number; alerts?: number; new_cases?: number; read_ms?: number; error?: string; unreadable?: Record<string, string> }
 export interface MonitorStatus {
   running: boolean
   interval_seconds: number
@@ -149,6 +166,7 @@ export interface MonitorStatus {
   cases_opened: number
   last_round_at: string | null
   analysis_queue: number
+  waiting_for_quota?: number
   dashboards_connected: number
   sources: Record<string, MonitorSource>
 }

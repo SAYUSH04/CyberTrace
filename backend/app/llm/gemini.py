@@ -74,7 +74,7 @@ class Ping(BaseModel):
 class GeminiLLM:
     def __init__(self, api_key: str, model_name: str, temperature: float = 0.2, timeout_seconds: float = 60.0,
                  fallback_model: str = "", max_retries: int = 3, retry_base_seconds: float = 2.0,
-                 sleep: Callable[[float], None] = time.sleep):
+                 sleep: Callable[[float], None] = time.sleep, thinking_level: str = ""):
         if not api_key:
             raise LLMError("GEMINI_API_KEY is empty. Add it to .env or set LLM_PROVIDER=fake.")
         if timeout_seconds <= 0:
@@ -90,6 +90,7 @@ class GeminiLLM:
         self._max_retries = max(0, max_retries)
         self._retry_base = retry_base_seconds
         self._sleep = sleep
+        self._thinking_level = thinking_level
 
     # ---------- one model, with retries ----------
 
@@ -97,10 +98,17 @@ class GeminiLLM:
         """Call one model. Retry temporary errors (503, 429...) with waits of 2 s, 4 s, 8 s..."""
         if sends_temperature(model):
             config = {**config, "temperature": self._temperature}
+        elif self._thinking_level:  # Day 28: Gemini 3.x only; flash-lite otherwise answers with minimal reasoning
+            config = {**config, "thinking_config": {"thinking_level": self._thinking_level.upper()}}
         for attempt in range(self._max_retries + 1):
             try:
                 return self._client.models.generate_content(model=model, contents=contents, config=config)
             except errors.APIError as exc:
+                if exc.code == 400 and "thinking_config" in config and "THINKING" in _details(exc):
+                    log.warning("Gemini %s refused thinking level %s; using its default", model, self._thinking_level)
+                    config = {k: v for k, v in config.items() if k != "thinking_config"}
+                    self._thinking_level = ""
+                    return self._call(model, contents, config)
                 if exc.code not in RETRYABLE_CODES or attempt == self._max_retries:
                     raise
                 wait = self._retry_base * (2 ** attempt)

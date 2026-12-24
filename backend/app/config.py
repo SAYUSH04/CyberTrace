@@ -24,12 +24,28 @@ class Settings(BaseSettings):
     gemini_timeout_seconds: float = 60.0
     # Day 9 (first live run): retry "busy" answers (503, 429) this many times, waiting 2 s, 4 s, 8 s...
     gemini_max_retries: int = 3
+    # Gemini 3.x: how much the model reasons before it answers (minimal, low, medium, high; empty = Google's default,
+    # which is "minimal" for flash-lite). More reasoning is slower but uses the same number of requests.
+    gemini_thinking_level: Literal["", "minimal", "low", "medium", "high"] = "medium"
     # Then try this model instead (empty = no fallback). A lighter model is less often overloaded.
     gemini_fallback_model: str = ""
 
     # Phase 3: "single" = one agent does the analysis (the measured baseline); "five" = Triage, Investigation,
     # Correlation, Verifier and Reporting agents (docs/FIVE_AGENTS.md). Everything after the analysis is the same.
     agent_mode: Literal["single", "five"] = "single"
+
+    # Day 28: "live" = real machines and the attack lab only: practice scenarios are refused and hidden.
+    # "demo" = the practice scenarios can be submitted too. Real cases never get canned AI answers in either mode.
+    data_mode: Literal["live", "demo"] = "live"
+    # Watch the computer CyberTrace runs on (docs/REAL_DATA.md): "off", "auto", "windows" or "linux".
+    # From WSL, "auto" reads both the Windows event logs and the Linux log.
+    host_monitor: Literal["off", "auto", "windows", "linux"] = "off"
+    host_interval_seconds: float = 15.0
+    host_lookback_hours: float = 24.0  # the first check reads this far back
+    live_event_days: int = 14  # real events are kept this long (cases keep their own copy of the evidence)
+    max_events_per_case: int = 60  # a real machine can match thousands of events; the most relevant are used
+    # Protects the free Gemini quota: above this, new cases wait as RECEIVED, most severe first.
+    monitor_max_analyses_per_hour: int = 20
 
     database_url: str = f"sqlite:///{REPO_ROOT / 'cybertrace.db'}"
     scenarios_dir: Path = REPO_ROOT / "data" / "scenarios"
@@ -100,10 +116,11 @@ class Settings(BaseSettings):
     reviewer_username: str = "reviewer"
     reviewer_password: str = "change-me"
 
-    @field_validator("agent_mode", mode="before")
+    @field_validator("agent_mode", "data_mode", "host_monitor", "gemini_thinking_level", mode="before")
     @classmethod
-    def _tidy_mode(cls, value: str) -> str:
-        return str(value).strip().lower() or "single"  # "Five" or a stray space still works; a typo is an error
+    def _tidy_mode(cls, value: str, info) -> str:
+        # "Five" or a stray space still works; a typo is an error
+        return str(value).strip().lower() or cls.model_fields[info.field_name].default
 
     @field_validator("gemini_api_key", "gemini_model", "gemini_fallback_model", "abuseipdb_api_key", "virustotal_api_key", "otx_api_key", "abusech_api_key")
     @classmethod

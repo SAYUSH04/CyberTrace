@@ -4,9 +4,11 @@ import { api } from '../api'
 import { SEVERITY_COLOR, SeverityBadge, StatusBadge } from '../components/Badge'
 import { Columns, HBars } from '../components/Charts'
 import { Icon } from '../components/Icons'
+import { LiveEventsCard } from '../components/LiveEventsCard'
 import { MetricsBar } from '../components/MetricsBar'
 import { throttle, useLiveEvents } from '../live'
 import { formatTime } from '../format'
+import { OriginTabs, useOrigin } from '../origin'
 import type { CaseSummary, Overview } from '../types'
 
 const SEVERITIES = ['critical', 'high', 'medium', 'low', 'info', 'unknown']
@@ -18,13 +20,14 @@ function Kpi({ label, value, href, tone, sub }: { label: string; value: number; 
 }
 
 export function OverviewPage() {
+  const origin = useOrigin()
   const [d, setD] = useState<Overview | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [cases, setCases] = useState<CaseSummary[]>([])
   const load = useCallback(() => {
-    api.overview().then(x => { setD(x); setError(null) }).catch(e => setError(String(e.message ?? e)))
-    api.listCases().then(setCases).catch(() => {})
-  }, [])
+    api.overview(origin).then(x => { setD(x); setError(null) }).catch(e => setError(String(e.message ?? e)))
+    api.listCases().then(all => setCases(all.filter(c => !origin || c.origin === origin))).catch(() => {})
+  }, [origin])
   useEffect(() => { load() }, [load])
   const reload = useMemo(() => throttle(load, 1000), [load])
   useLiveEvents(useCallback(() => reload(), [reload]))
@@ -43,6 +46,7 @@ export function OverviewPage() {
     <>
       <div className="page-head">
         <div><h1>Security overview</h1><p className="muted">What CyberTrace is seeing right now. Updates live as cases open and close.</p></div>
+        <OriginTabs />
         <a className="button-link" href="#/cases">Open the case queue {Icon.arrow(16)}</a>
       </div>
       <section className="kpis">
@@ -71,6 +75,7 @@ export function OverviewPage() {
           </ul> : <p className="muted">Nothing is waiting for a decision.</p>}
         </section>
       </div>
+      <LiveEventsCard />
       <MetricsBar />
       <div className="grid3">
         <section className="card"><h2>By severity</h2><HBars data={pick(d.by_severity, SEVERITIES).map(x => ({ ...x, color: SEVERITY_COLOR[x.label] }))} /></section>

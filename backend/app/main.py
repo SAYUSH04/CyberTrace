@@ -12,7 +12,10 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .api import cases, lab, live, metrics, wazuh
 from .config import settings
+from .db import live_events
+from .db import repository as repo
 from .db.session import Database
+from .host import collect as host
 from .orchestrator.llm_provider import default_llm_for_case
 from .realtime.monitor import Monitor
 from .realtime.worker import AnalysisWorker
@@ -23,6 +26,11 @@ def create_app(database_url: str | None = None, llm_for_case=None, monitor: bool
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        # this database may not have what an earlier app instance read
+        host.reset()
+        for session in app.state.db.session():
+            live_events.purge_old(session)
+            repo.fail_interrupted(session)
         if settings.monitor_enabled if monitor is None else monitor:
             app.state.monitor.start()
         yield
@@ -54,7 +62,7 @@ def create_app(database_url: str | None = None, llm_for_case=None, monitor: bool
 
     @app.get("/api/health", tags=["health"])
     def health() -> dict:
-        return {"status": "ok", "llm_provider": settings.llm_provider, "agent_mode": settings.agent_mode, "monitor": app.state.monitor.running}
+        return {"status": "ok", "llm_provider": settings.llm_provider, "agent_mode": settings.agent_mode, "data_mode": settings.data_mode, "monitor": app.state.monitor.running}
 
     return app
 

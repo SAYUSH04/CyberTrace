@@ -8,6 +8,7 @@ from ..config import settings
 from ..lab import LAB_SOURCE
 from ..lab.analyst import lab_report
 from ..llm import FakeLLM, LLMClient, LLMError, get_llm
+from ..origin import REAL, origin_of
 from ..schemas import Case
 
 
@@ -26,6 +27,9 @@ def _gemini() -> LLMClient:
 def default_llm_for_case(case: Case) -> LLMClient:
     """gemini: the real model. fake: the scenario's fake_agent_output.json, every time it is asked."""
     if settings.llm_provider == "fake":
+        if origin_of(case) == REAL:
+            raise LLMError("this case is about a real computer, and LLM_PROVIDER=fake only has canned answers; "
+                           "set LLM_PROVIDER=gemini in .env, restart the backend and run the agent again")
         if case.log_source in (LAB_SOURCE, "wazuh"):  # lab logs are new every time: build the answer from the evidence
             return offline_llm(lab_report)
         path = settings.scenarios_dir / case.log_source / "fake_agent_output.json"

@@ -12,6 +12,16 @@ from app.config import settings
 from app.llm import FakeLLM  # noqa: E402
 from app.main import create_app
 
+settings.data_mode = "demo"  # most tests use the practice scenarios; test_real_data.py covers live mode
+settings.host_monitor = "off"
+
+
+@pytest.fixture(autouse=True)
+def fresh_readers():
+    """Each test has its own database, so the log readers must start from the beginning."""
+    from app.host import collect
+    collect.reset()
+
 
 def canned_llm(case):
     """Always the scenario's canned answer, so tests never call Gemini even if .env says so."""

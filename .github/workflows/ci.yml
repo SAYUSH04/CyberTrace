@@ -82,6 +82,36 @@ jobs:
         if: failure()
         run: docker logs ct-lab-target; docker exec ct-lab-target cat /var/log/auth.log /var/log/lab-sensor.log || true
 
+  # Day 28: read a real Windows computer's own event logs: make real events, then expect CyberTrace to find them.
+  windows-host:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/pyproject.toml
+      - name: Install
+        run: pip install -e "backend[dev]"
+      - name: Make real security events (new user, administrator, wrong passwords)
+        shell: powershell
+        run: |
+          auditpol /set /subcategory:"{0CCE9215-69AE-11D9-BED3-505054503030}" /success:enable /failure:enable
+          auditpol /set /subcategory:"{0CCE9235-69AE-11D9-BED3-505054503030}" /success:enable
+          auditpol /set /subcategory:"{0CCE9237-69AE-11D9-BED3-505054503030}" /success:enable
+          net user ct_test "Ct-Test-9931!x" /add
+          net localgroup administrators ct_test /add
+          1..6 | ForEach-Object { cmd /c "net use \\localhost\IPC$ /user:ct_test wrong$_ 2>&1" }
+          Start-Sleep 3
+          exit 0
+      - name: CyberTrace finds them
+        working-directory: backend
+        run: python scripts/check_host.py --expect user_created,admin_group_member_added,failed_login
+      - name: Tests on Windows
+        working-directory: backend
+        run: pytest -q tests/test_real_data.py
+
   # Day 17: the lab with a real Wazuh manager: Wazuh's alert -> case -> approval -> real block -> check.
   wazuh:
     runs-on: ubuntu-latest

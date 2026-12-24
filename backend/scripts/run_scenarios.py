@@ -23,6 +23,8 @@ from app.orchestrator.llm_provider import default_llm_for_case, offline_llm  # n
 from app.scenario_runner import run_scenario  # noqa: E402
 from app.scenarios import list_scenarios  # noqa: E402
 
+settings.data_mode = "demo"  # this script is about the practice scenarios
+
 
 def canned(case):
     text = (settings.scenarios_dir / case.log_source / "fake_agent_output.json").read_text(encoding="utf-8")

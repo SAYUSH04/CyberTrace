@@ -23,11 +23,14 @@ from ..attack import map_techniques
 from ..config import settings
 from ..db import repository as repo
 from ..evidence import check_evidence
+from ..evidence.repair import repair_report
+from ..evidence.select import select_events
 from ..integrations.wazuh import WAZUH_SOURCE
 from ..integrations.wazuh_ar import can_run_on, execute_laptop, undo_laptop, verify_laptop
 from ..lab import LAB_SOURCE
 from ..lab.actions import execute_lab, undo_lab, verify_lab
 from ..llm import LLMClient, LLMError
+from ..origin import REAL, STORED_SOURCES, origin_of
 from ..response.actions import REAL_HOST_ACTIONS, execute_simulated, recommend_on_real_host, undo_simulated
 from ..response.policy import check_policy
 from ..response.verify import verify_action
@@ -125,7 +128,10 @@ def analyse_case(session: Session, case: Case, llm_for_case: LLMForCase,
                    data={"techniques": [t.model_dump(mode="json") for t in techniques]})
     case = repo.update_case(session, case.model_copy(update={"threat_intel": intel, "attack_techniques": techniques}))
 
+    # After several updates a growing case can hold more events than the agent should read.
+    events, _ = select_events(case.alert, events, settings.max_events_per_case)
     data = AgentInput(alert=case.alert, events=events, threat_intel=intel,
+                      evidence_scope=case.evidence_scope, history=case.history,
                       unavailable_sources=case.unavailable_sources, attack_techniques=techniques)
     try:
         llm = llm_for_case(case)
@@ -134,15 +140,33 @@ def analyse_case(session: Session, case: Case, llm_for_case: LLMForCase,
         check = check_evidence(run.result, case.alert, events, intel, case.unavailable_sources)
         repo.add_audit(session, case.case_id, "agent", _answered(run), actor="agent",
                        data={"model": run.model, "attempt_errors": [a.error for a in run.attempts]})
+        fixes: list[str] = []
+
+        def repair():
+            fixed, done = repair_report(run.result, case.alert, events, intel, case.unavailable_sources)
+            return fixed, done, check_evidence(fixed, case.alert, events, intel, case.unavailable_sources)
+
         if not check.valid:
-            # Diagram: "missing IDs: retry once" with the problems fed back.
-            repo.add_audit(session, case.case_id, "evidence_check", "Evidence check FAILED; asking the agent once more",
-                           data={**check.model_dump(mode="json"),
-                                 "first_answer": run.result.model_dump(mode="json")})  # kept for evaluation
-            run = _ask_agents(llm, data, reviewer_request, previous=run, problems=check.problems)
-            # the five-agent retry already includes the calls of its first run
-            llm_calls = len(run.attempts) + (0 if isinstance(run, FiveAgentRun) else llm_calls)
-            check = check_evidence(run.result, case.alert, events, intel, case.unavailable_sources)
+            # The first answer is kept for the evaluation: it counts as failed whoever corrects it.
+            first = {**check.model_dump(mode="json"), "first_answer": run.result.model_dump(mode="json")}
+            fixed, done, fixed_check = repair()
+            if fixed_check.valid:  # Day 28: code can put it right, so no second LLM call
+                repo.add_audit(session, case.case_id, "evidence_check",
+                               f"Evidence check FAILED; code corrected {len(done)} mistake(s): " + "; ".join(done),
+                               data={**first, "code_fixes": done})
+                run.result, fixes, check = fixed, done, fixed_check
+            else:
+                # Diagram: "missing IDs: retry once" with the problems fed back.
+                repo.add_audit(session, case.case_id, "evidence_check",
+                               "Evidence check FAILED; asking the agent once more", data=first)
+                run = _ask_agents(llm, data, reviewer_request, previous=run, problems=check.problems)
+                # the five-agent retry already includes the calls of its first run
+                llm_calls = len(run.attempts) + (0 if isinstance(run, FiveAgentRun) else llm_calls)
+                check = check_evidence(run.result, case.alert, events, intel, case.unavailable_sources)
+                if not check.valid:
+                    fixed, done, fixed_check = repair()
+                    if fixed_check.valid:
+                        run.result, fixes, check = fixed, done, fixed_check
     except (LLMError, AgentError) as exc:
         return _fail(session, case, f"the agent could not produce a valid answer: {exc}")
     except Exception as exc:  # found in Day 6: an unexpected error left the case stuck in ANALYSING
@@ -165,9 +189,9 @@ def analyse_case(session: Session, case: Case, llm_for_case: LLMForCase,
                    data={"report_version": version, "model": run.model, "llm_calls": llm_calls,
                          "agent_mode": "five" if trace else "single",
                          "agent_trace": trace.model_dump(mode="json") if trace else None,
-                         "agent_result": run.result.model_dump(mode="json")})  # full report kept for traceability
+                         "code_fixes": fixes, "agent_result": run.result.model_dump(mode="json")})  # full report kept for traceability
     case = case.model_copy(update={"agent_result": run.result, "agent_model": run.model, "evidence_check": check,
-                                   "agent_trace": trace,
+                                   "agent_trace": trace, "code_fixes": fixes,
                                    "policy_precheck": precheck, "report_version": version,
                                    "report_created_at": datetime.now(UTC)})
     return repo.update_case(session, case, CaseStatus.NEEDS_REVIEW,
@@ -260,7 +284,8 @@ def _respond(session: Session, case: Case) -> Case:
                                     message=f"Escalated: {case.alert.host} did not confirm the action")
         return repo.update_case(session, case, CaseStatus.CLOSED, message="Closed: the laptop confirmed the action")
     # Day 24: a Wazuh case about any other real machine: recommend only, never run anything.
-    if case.log_source == WAZUH_SOURCE and not lab and action.action_type in REAL_HOST_ACTIONS:
+    # Day 28: the same for this computer and for alerts sent by another tool.
+    if origin_of(case) == REAL and action.action_type in REAL_HOST_ACTIONS:
         result = recommend_on_real_host(action, case.alert.host, case.alert.raw.get("host_os", "linux"))
         repo.add_audit(session, case.case_id, "action", result.detail, data=result.model_dump(mode="json"))
         case = case.model_copy(update={"action_result": result})
@@ -276,7 +301,9 @@ def _respond(session: Session, case: Case) -> Case:
     if lab:
         check = verify_lab(action, result)
     else:
-        check = verify_action(action, load_scenario(case.log_source).post_action_logs)
+        # a real case only gets here with "escalate" or "no action", which change nothing
+        later = [] if case.log_source in STORED_SOURCES else load_scenario(case.log_source).post_action_logs
+        check = verify_action(action, later)
     repo.add_audit(session, case.case_id, "post_action_check", f"{check.outcome.value}: {check.explanation}",
                    data=check.model_dump(mode="json"))
     case = case.model_copy(update={"post_action_check": check})

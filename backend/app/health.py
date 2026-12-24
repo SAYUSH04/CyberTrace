@@ -9,6 +9,7 @@ import subprocess
 
 from .attack.catalog import CATALOG_PATH, attack_version, catalog
 from .config import settings
+from .host import collect as host
 from .tools import feeds, threat_intel
 
 GOOGLE_DNS = "8.8.8.8"  # well-known, harmless public IP
@@ -71,7 +72,8 @@ def _gemini(real_call: bool) -> list[dict]:
     from .llm import GeminiLLM, LLMError
 
     llm = GeminiLLM(settings.gemini_api_key, settings.gemini_model, timeout_seconds=settings.gemini_timeout_seconds,
-                    fallback_model=settings.gemini_fallback_model, max_retries=settings.gemini_max_retries)
+                    fallback_model=settings.gemini_fallback_model, max_retries=settings.gemini_max_retries,
+                    thinking_level=settings.gemini_thinking_level)
     try:
         llm.ping()
     except LLMError as exc:
@@ -79,8 +81,30 @@ def _gemini(real_call: bool) -> list[dict]:
     return [*out, _r("Gemini key", "OK", f"real call worked ({llm.model_name})", "AI")]
 
 
-def run_checks(probe: bool = False, gemini_call: bool = False) -> list[dict]:
+def _real_sources(stored: dict[str, dict]) -> list[dict]:
+    """Day 28: is anything real arriving? stored: live_events.stats()."""
+    live = settings.data_mode == "live"
+    out = [_r("Data mode", "OK" if live else "MISSING", "live: practice scenarios are off" if live
+              else "DATA_MODE=demo also allows practice scenarios; set DATA_MODE=live", "real data")]
+    names = {"this-computer": "This computer's logs", "wazuh": "Wazuh events"}
+    for source, name in names.items():
+        s = stored.get(source)
+        if source == "this-computer" and settings.host_monitor == "off":
+            out.append(_r(name, "MISSING", "set HOST_MONITOR=auto in .env (docs/REAL_DATA.md)", "real data"))
+        elif s:
+            out.append(_r(name, "OK", f"{s['events']} events from {s['machines']} computer(s), newest at "
+                                      f"{s['last_event_at'][:19].replace('T', ' ')} UTC", "real data"))
+        else:
+            out.append(_r(name, "MISSING", "no events received yet", "real data"))
+    for log, why in host.unavailable().items():
+        out.append(_r(log, "FAILED", why, "real data"))
+    return out
+
+
+def run_checks(probe: bool = False, gemini_call: bool = False, stored: dict[str, dict] | None = None) -> list[dict]:
     results = _gemini(gemini_call)
+    if stored is not None:
+        results += _real_sources(stored)
     five = settings.agent_mode == "five"
     results.append(_r("Agent version", "OK", "five agents (AGENT_MODE=five), 5 to 8 LLM calls per case" if five
                       else "single agent (AGENT_MODE=single), usually 1 LLM call per case", "AI"))

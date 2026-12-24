@@ -89,7 +89,7 @@ def _one(client: TestClient, name: str, attempt: int) -> Run:
         run.error = fail or "no report"
         return run
     first_part = audit[: first_report + 1]
-    retry = next((a for a in first_part if a["stage"] == "evidence_check" and "asking the agent" in a["message"]), None)
+    retry = next((a for a in first_part if a["stage"] == "evidence_check" and "first_answer" in a["data"]), None)
     final = [a for a in first_part if a["stage"] == "evidence_check"][-1]["data"]
     final_answer = audit[first_report]["data"]["agent_result"]
     first_answer = retry["data"]["first_answer"] if retry else final_answer

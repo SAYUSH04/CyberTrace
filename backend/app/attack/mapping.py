@@ -43,6 +43,8 @@ TECHNIQUES = {
     "T1490": ("Inhibit System Recovery", "Impact"),
     "T1068": ("Exploitation for Privilege Escalation", "Privilege Escalation"),
     "T1136.001": ("Create Account: Local Account", "Persistence"),
+    "T1098.007": ("Account Manipulation: Additional Local or Domain Groups", "Persistence, Privilege Escalation"),
+    "T1685.005": ("Disable or Modify Tools: Clear Windows Event Logs", "Defense Impairment"),
     "T1046": ("Network Service Discovery", "Discovery"),
     "T1071.004": ("Application Layer Protocol: DNS", "Command and Control"),
 }
@@ -272,8 +274,20 @@ def _priv_esc(alert, events):
 
 @rule("T1136.001")
 def _local_account(alert, events):
-    ids = [e.event_id for e in events if e.event_type == "account_created"]
+    ids = [e.event_id for e in events if e.event_type in ("account_created", "user_created")]
     return (ids, "a local account was created") if ids else None
+
+
+@rule("T1098.007")
+def _admin_group(alert, events):
+    ids = [e.event_id for e in events if e.event_type == "admin_group_member_added"]
+    return (ids, "an account was added to an administrators group") if ids else None
+
+
+@rule("T1685.005")
+def _log_cleared(alert, events):
+    ids = [e.event_id for e in events if e.event_type == "log_cleared"]
+    return (ids, "the Windows security log was cleared") if ids else None
 
 
 @rule("T1046")

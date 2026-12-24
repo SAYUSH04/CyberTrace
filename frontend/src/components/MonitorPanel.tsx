@@ -1,4 +1,4 @@
-// Day 18: the live monitor. It watches the lab and Wazuh by itself and opens cases without a button press.
+// Day 18: the live monitor. It watches this computer, the lab and Wazuh by itself and opens cases without a button press.
 import { useCallback, useEffect, useState } from 'react'
 import { api, ApiError } from '../api'
 import { formatTime } from '../format'
@@ -54,6 +54,7 @@ export function MonitorPanel() {
             ? <>Checks every {status.interval_seconds}s and opens cases by itself · {status.rounds} checks, {status.cases_opened} cases opened</>
             : <>Off: cases open only when you press a button. Turn it on here or with MONITOR_ENABLED=true in .env.</>}
           {status.analysis_queue > 0 && <> · {status.analysis_queue} being investigated</>}
+          {!!status.waiting_for_quota && <> · {status.waiting_for_quota} waiting: the hourly limit for AI analyses is reached</>}
         </p>
         {sources.length > 0 && (
           <p className="muted small">
@@ -65,6 +66,9 @@ export function MonitorPanel() {
             {status.last_round_at && <>· last check {formatTime(status.last_round_at)}</>}
           </p>
         )}
+        {sources.flatMap(([, s]) => Object.entries(s.unreadable ?? {})).map(([log, why]) => (
+          <p key={log} className="alert warn">Cannot read {log}: {why}</p>
+        ))}
         {note && <p className="muted">{note}</p>}
       </div>
       <div className="buttons">

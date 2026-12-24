@@ -10,6 +10,7 @@ from ..db import repository as repo
 from ..ingestion.normalise import NormalisationError
 from ..orchestrator.intake import intake_alert
 from ..orchestrator.pipeline import DecisionRefused, analyse_case, decide_case, rollback_case
+from ..origin import WEBHOOK_SOURCE, origin_of
 from ..scenarios import list_scenarios, load_scenario
 from ..schemas import AlertIn, Case, CaseStatus, DecisionIn, NormalisedEvent
 from .deps import get_session
@@ -30,6 +31,7 @@ class CaseSummary(BaseModel):
     related_events: int
     created_at: str
     response: str | None = None  # Day 20: the proposed action, e.g. "block_ip 203.0.113.10"
+    origin: str = "practice"  # Day 28: real (a real computer), lab, or practice (a scenario)
     outcome: str | None = None  # Day 20: e.g. "approved, effective", "rejected", "undone"
 
     @classmethod
@@ -39,7 +41,7 @@ class CaseSummary(BaseModel):
             case_id=case.case_id, status=case.status, rule_name=case.alert.rule_name,
             severity=severity.value, user=case.alert.user, host=case.alert.host,
             source_ip=case.alert.source_ip, related_events=len(case.related_event_ids),
-            created_at=case.created_at.isoformat(),
+            created_at=case.created_at.isoformat(), origin=origin_of(case),
             response=_response(case), outcome=_outcome(case),
         )
 
@@ -72,6 +74,13 @@ def _known_scenario(name: str) -> str:
     return name
 
 
+def _practice(name: str) -> str:
+    if settings.data_mode != "demo":
+        raise HTTPException(status.HTTP_409_CONFLICT, "practice scenarios are off (DATA_MODE=live); "
+                                                      "set DATA_MODE=demo in .env to use them")
+    return _known_scenario(name)
+
+
 def _case_or_404(session: Session, case_id: str) -> Case:
     try:
         return repo.get_case(session, case_id)
@@ -79,10 +88,10 @@ def _case_or_404(session: Session, case_id: str) -> Case:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"No case {case_id!r}") from None
 
 
-def _intake_and_analyse(request: Request, session: Session, alert: AlertIn, scenario: str, analyse: bool,
+def _intake_and_analyse(request: Request, session: Session, alert: AlertIn, source: str, analyse: bool,
                         wait: bool = True) -> Case:
     try:
-        case = intake_alert(session, alert, _known_scenario(scenario))
+        case = intake_alert(session, alert, source)
     except NormalisationError as exc:
         raise HTTPException(422, str(exc)) from None
     if analyse and not wait:  # Day 18: answer at once; the case updates live as the agent works
@@ -95,13 +104,19 @@ def _intake_and_analyse(request: Request, session: Session, alert: AlertIn, scen
 def submit_alert(
     alert: AlertIn,
     request: Request,
-    scenario: str = Query(default=settings.default_scenario, description="Scenario whose logs to search (MVP)"),
+    scenario: str | None = Query(default=None, description="Practice only: the scenario whose logs to search"),
     analyse: bool = Query(default=True, description="Run the agent right away (false = stop at RECEIVED)"),
     wait: bool = Query(default=True, description="false = return at once and analyse in the background (for SIEM webhooks)"),
     session: Session = Depends(get_session),
 ) -> Case:
-    """Submit an alert: create a case, fetch related logs, and (by default) run the agent up to NEEDS_REVIEW."""
-    return _intake_and_analyse(request, session, alert, scenario, analyse, wait)
+    """Submit an alert: create a case, fetch related logs, and (by default) run the agent up to NEEDS_REVIEW.
+
+    Without ?scenario= the alert is real: its evidence is searched in the events saved from this computer and
+    Wazuh (Day 28; before that, a real alert was wrongly checked against scenario A's made-up logs)."""
+    if scenario is None and settings.data_mode == "demo":
+        scenario = settings.default_scenario
+    source = _practice(scenario) if scenario else WEBHOOK_SOURCE
+    return _intake_and_analyse(request, session, alert, source, analyse, wait)
 
 
 @router.get("/cases", response_model=list[CaseSummary])
@@ -131,7 +146,8 @@ def get_case_audit(case_id: str, session: Session = Depends(get_session)) -> lis
 
 @router.get("/scenarios", response_model=list[str], tags=["scenarios"])
 def get_scenarios() -> list[str]:
-    return list_scenarios()
+    """Empty in live mode, where practice scenarios are off."""
+    return list_scenarios() if settings.data_mode == "demo" else []
 
 
 @router.post("/scenarios/{name}/submit", response_model=Case, status_code=status.HTTP_201_CREATED,
@@ -139,7 +155,7 @@ def get_scenarios() -> list[str]:
 def submit_scenario(name: str, request: Request, analyse: bool = True, wait: bool = True,
                     session: Session = Depends(get_session)) -> Case:
     """Demo shortcut: submit the scenario's own alert.json."""
-    alert = load_scenario(_known_scenario(name)).alert
+    alert = load_scenario(_practice(name)).alert
     return _intake_and_analyse(request, session, alert, name, analyse, wait)
 
 

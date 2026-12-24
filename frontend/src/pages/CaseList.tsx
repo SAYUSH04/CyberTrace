@@ -5,10 +5,13 @@ import { LabPanel } from '../components/LabPanel'
 import { MonitorPanel } from '../components/MonitorPanel'
 import { type LiveEvent, throttle, useLiveEvents } from '../live'
 import { formatTime } from '../format'
+import { ORIGIN_LABEL, OriginTabs, useOrigin } from '../origin'
 import type { CaseSummary } from '../types'
 
 export function CaseList({ open }: { open: (id: string) => void }) {
-  const [cases, setCases] = useState<CaseSummary[] | null>(null)
+  const origin = useOrigin()
+  const [all, setCases] = useState<CaseSummary[] | null>(null)
+  const cases = useMemo(() => all && all.filter(c => !origin || c.origin === origin), [all, origin])
   const [scenarios, setScenarios] = useState<string[]>([])
   const [scenario, setScenario] = useState('')
   const [busy, setBusy] = useState(false)
@@ -71,17 +74,19 @@ export function CaseList({ open }: { open: (id: string) => void }) {
           <p className="muted">{cases ? `${cases.length} case${cases.length === 1 ? "" : "s"}, ${waiting} waiting for review` : 'Loading...'}</p>
         </div>
         <div className="buttons">
-          <select value={scenario} onChange={e => setScenario(e.target.value)} aria-label="Scenario">
+          <OriginTabs />
+          {scenarios.length > 0 && <><select value={scenario} onChange={e => setScenario(e.target.value)} aria-label="Scenario">
             {scenarios.map(s => <option key={s} value={s}>{s}</option>)}
           </select>
-          <button onClick={submit} disabled={busy || !scenario}>{busy ? 'Investigating...' : 'Submit scenario alert'}</button>
+          <button onClick={submit} disabled={busy || !scenario}>{busy ? 'Investigating...' : 'Submit scenario alert'}</button></>}
                   </div>
       </section>
       <MonitorPanel />
       <LabPanel onNewCases={ids => (ids.length === 1 ? open(ids[0]) : load())} />
       {error && <p className="alert bad">{error}</p>}
       {cases && cases.length === 0 && (
-        <p className="card muted">No cases yet. Pick a scenario and click "Submit scenario alert".</p>
+        <p className="card muted">{origin === 'real' ? 'No cases from real computers yet. The live monitor opens one when it sees something suspicious.' : 'No cases here yet.'}
+          {all && all.length > 0 && ` ${all.length} other case${all.length === 1 ? '' : 's'} under Attack lab, Practice or All.`}</p>
       )}
       {cases && cases.length > 0 && (
         <div className="filters">
@@ -108,7 +113,7 @@ export function CaseList({ open }: { open: (id: string) => void }) {
                 <td className="nowrap"><a className="mono" href={`#/cases/${c.case_id}`}>{c.case_id}</a></td>
                 <td><StatusBadge status={c.status} /></td>
                 <td><SeverityBadge severity={c.severity} /></td>
-                <td className="strong">{c.rule_name}</td>
+                <td className="strong">{c.rule_name}{!origin && <div className="muted small">{ORIGIN_LABEL[c.origin]}</div>}</td>
                 <td>{c.user ?? '-'}</td>
                 <td>{c.host ?? '-'}</td>
                 <td><code>{c.source_ip ?? '-'}</code></td>

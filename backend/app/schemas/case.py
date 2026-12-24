@@ -97,6 +97,12 @@ class Case(StrictModel):
     action_result: ActionResult | None = None
     post_action_check: PostActionCheck | None = None
     rollback: Rollback | None = Field(default=None, description="Day 19: the action was undone by a reviewer")
+    # Day 28: real data
+    origin: str | None = Field(default=None, description="real, lab or practice; set by the repository (origin.py)")
+    evidence_scope: dict | None = Field(default=None, description="Set when more events matched than the agent was "
+                                                                  "given: exact totals, counted by code")
+    history: dict | None = Field(default=None, description="What CyberTrace already knew about these users, hosts and IPs")
+    code_fixes: list[str] = Field(default_factory=list, description="Mistakes in the AI's answer that code corrected")
     error: str | None = Field(default=None, description="Why the case FAILED, in plain words")
     created_at: datetime
     updated_at: datetime

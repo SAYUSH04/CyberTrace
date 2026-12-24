@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 
 export interface LiveEvent {
-  type: 'hello' | 'case' | 'new_case' | 'monitor'
+  type: 'hello' | 'case' | 'new_case' | 'monitor' | 'events'
   seq?: number
   at?: string
   case_id?: string
