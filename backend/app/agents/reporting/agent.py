@@ -8,7 +8,7 @@ from ..single.agent import AgentInput
 def _decision_rules() -> str:
     """Rules 8 to 9a of the single agent's prompt (choosing the action, severity, ATT&CK). They were tuned
     on live runs, so both modes read the same text and cannot drift apart."""
-    return SINGLE_PROMPT[SINGLE_PROMPT.index("\n8. ") + 1:SINGLE_PROMPT.index("\n10. ")]
+    return SINGLE_PROMPT[SINGLE_PROMPT.index("\n8. ") + 1:SINGLE_PROMPT.index("\n9b. ")]  # 9b to 9d are in the shared rules
 
 
 SYSTEM = load_prompt("reporting") + _decision_rules()

@@ -27,7 +27,8 @@ def get_llm(settings: Settings, fake_responses=None) -> LLMClient:
         return GeminiLLM(settings.gemini_api_key, settings.gemini_model,
                          timeout_seconds=settings.gemini_timeout_seconds,
                          fallback_model=settings.gemini_fallback_model,
-                         max_retries=settings.gemini_max_retries)
+                         max_retries=settings.gemini_max_retries,
+                         thinking_level=settings.gemini_thinking_level)
     if settings.llm_provider == "fake":
         if fake_responses is None:
             raise LLMError("LLM_PROVIDER=fake needs canned responses (see fake_agent_output.json)")

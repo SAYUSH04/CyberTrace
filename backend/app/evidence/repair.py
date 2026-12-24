@@ -1,0 +1,53 @@
+"""Day 28: correct in code what code knows for certain, instead of paying for another AI answer.
+
+Only four kinds of mistake are corrected, and none of them adds a fact:
+- a timeline entry gets the time of the event it names; an entry for an event that does not exist is removed
+- a user, host or IP that is not in the evidence is removed from "affected"
+- an observation that states a conclusion ("compromised") is relabelled an inference
+- a failed lookup or unavailable log source that the report forgot is added to the unknowns
+
+A claim that cites a missing record, names something its records do not contain, or proposes an unsupported
+action is NOT corrected here: the agent must answer again. The first answer still counts as failed in the
+evaluation, so this never makes the hallucination numbers look better.
+"""
+
+from ..schemas import AgentResult, AlertIn, ClaimType, Entities, NormalisedEvent
+from ..tools.threat_intel import IntelResult
+from .check import CONCLUSION_RE, known_values, missing_unknowns
+
+
+def repair_report(result: AgentResult, alert: AlertIn, events: list[NormalisedEvent], intel: list[IntelResult],
+                  unavailable_sources: dict[str, str] | None = None) -> tuple[AgentResult, list[str]]:
+    fixes: list[str] = []
+    by_id = {e.event_id: e for e in events}
+
+    timeline = []
+    for entry in result.timeline:
+        event = by_id.get(entry.event_id)
+        if event is None:
+            fixes.append(f"removed {entry.event_id} from the timeline: no such log event")
+            continue
+        if event.timestamp != entry.timestamp:
+            fixes.append(f"corrected the time of {entry.event_id} in the timeline")
+            entry = entry.model_copy(update={"timestamp": event.timestamp})
+        timeline.append(entry)
+
+    known = known_values(alert, events, intel)
+    entities = result.affected_entities.model_dump()
+    for kind in ("users", "hosts", "ips"):
+        for value in [v for v in entities[kind] if v not in known]:
+            entities[kind].remove(value)
+            fixes.append(f"removed {value!r} from the affected {kind}: it is not in the evidence")
+
+    claims = []
+    for c in result.claims:
+        if c.claim_type == ClaimType.OBSERVATION and CONCLUSION_RE.search(c.statement):
+            fixes.append(f"claim {c.claim_id} states a conclusion, so it is now an inference")
+            c = c.model_copy(update={"claim_type": ClaimType.INFERENCE})
+        claims.append(c)
+
+    added = missing_unknowns(result.unknowns, intel, unavailable_sources)
+    fixes += [f"added to unknowns: {line}" for line in added]
+    return result.model_copy(update={
+        "timeline": sorted(timeline, key=lambda t: t.timestamp), "affected_entities": Entities(**entities),
+        "claims": claims, "unknowns": [*result.unknowns, *added]}), fixes

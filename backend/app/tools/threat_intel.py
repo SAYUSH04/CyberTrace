@@ -24,6 +24,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from ..config import settings
+from ..origin import STORED_SOURCES
 from ..schemas.intel import IntelResult, IntelStatus
 
 ABUSEIPDB_URL = "https://api.abuseipdb.com/api/v2/check"
@@ -238,9 +239,15 @@ def lookup_indicators(ips: list[str], hashes: list[str], domains: list[str], sce
                 status = IntelStatus.FOUND if (fields.get("total_reports") or 0) > 0 else IntelStatus.NOT_FOUND
                 results.append(IntelResult(intel_id=next_id(), indicator=ip, status=status, source="abuseipdb",
                                            retrieved_at=now, **fields))
-        else:
-            results.append(stub(ip, "ip", "ips") or IntelResult(intel_id=next_id(), indicator=ip,
-                                                                 status=IntelStatus.NOT_FOUND, retrieved_at=now))
+        elif (found := stub(ip, "ip", "ips")) is not None:
+            results.append(found)
+        elif is_documentation_ip(ip) or scenario not in STORED_SOURCES:
+            results.append(IntelResult(intel_id=next_id(), indicator=ip, status=IntelStatus.NOT_FOUND, retrieved_at=now))
+        elif not use & set(FEED_ORDER["ip"]):
+            # Day 28: nobody was asked about this real address, which is not the same as "no record of it"
+            results.append(IntelResult(intel_id=next_id(), indicator=ip, status=IntelStatus.ERROR, retrieved_at=now,
+                                       source="none", error="no real threat-intel service is set up "
+                                                            "(THREAT_INTEL_PROVIDER in .env)"))
         if not is_documentation_ip(ip):
             real_ips.append(ip)
 

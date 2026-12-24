@@ -1,5 +1,5 @@
 // All calls to the backend. Paths start with /api; Vite forwards them in development.
-import type { AuditEntry, Case, CaseSummary, DecisionIn, Evaluation, Health, Overview, LabDetectResult, LabStatus, Metrics, MonitorStatus, NormalisedEvent, WazuhStatus, WazuhSyncResult } from './types'
+import type { AuditEntry, Case, CaseSummary, DecisionIn, Evaluation, Health, Overview, LabDetectResult, LabStatus, Metrics, MonitorStatus, NormalisedEvent, Origin, RecentEvents, WazuhStatus, WazuhSyncResult } from './types'
 
 export class ApiError extends Error {
   status: number
@@ -30,9 +30,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 const basic = (username: string, password: string) => ({ Authorization: 'Basic ' + btoa(`${username}:${password}`) })
 
 export const api = {
-  metrics: () => request<Metrics>('/api/metrics'),
+  metrics: (origin: Origin | '') => request<Metrics>(`/api/metrics${origin && `?origin=${origin}`}`),
   evaluation: () => request<Evaluation>('/api/evaluation'),
-  overview: () => request<Overview>('/api/overview'),
+  overview: (origin: Origin | '' = '') => request<Overview>(`/api/overview${origin && `?origin=${origin}`}`),
+  recentEvents: () => request<RecentEvents>('/api/events/recent?limit=12'),
   health: (probe: boolean) => request<Health>(`/api/readiness?probe=${probe}`),
   rollback: (id: string, reason: string, username: string, password: string) =>
     request<Case>(`/api/cases/${id}/rollback`, {

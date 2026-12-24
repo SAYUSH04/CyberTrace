@@ -3,11 +3,14 @@
 import asyncio
 import json
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import StreamingResponse
+from sqlalchemy.orm import Session
 
 from ..auth.reviewer import require_reviewer
+from ..db import live_events
 from ..realtime import bus
+from .deps import get_session
 
 router = APIRouter(prefix="/api", tags=["live"])
 HEARTBEAT_SECONDS = 15
@@ -37,6 +40,12 @@ async def stream(request: Request) -> StreamingResponse:
 
     return StreamingResponse(events(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@router.get("/events/recent")
+def recent_events(limit: int = Query(default=30, ge=1, le=200), session: Session = Depends(get_session)) -> dict:
+    """Day 28: the newest real events, as they arrive from this computer and Wazuh."""
+    return {"events": live_events.recent(session, limit), "sources": live_events.stats(session)}
 
 
 @router.get("/monitor")

@@ -8,6 +8,7 @@ import { AttackTimeline } from '../components/AttackTimeline'
 import { SeverityBadge, StatusBadge, Tag } from '../components/Badge'
 import { Icon } from '../components/Icons'
 import { ACTION_LABELS, formatTime } from '../format'
+import { ORIGIN_LABEL } from '../origin'
 import type { AuditEntry, Case, NormalisedEvent } from '../types'
 
 const DECISION_LABELS = { approve: 'approved', reject: 'rejected', escalate: 'escalated', request_more_evidence: 'more evidence requested' } as const
@@ -21,6 +22,24 @@ const CHECK_TONE = { effective: 'good', not_effective: 'bad', inconclusive: 'war
 
 function Ids({ ids, highlight }: { ids: string[]; highlight: (id: string) => void }) {
   return <>{ids.map(id => <button key={id} className="id" onClick={() => highlight(id)}>{id}</button>)}</>
+}
+
+function HistoryCard({ h }: { h: NonNullable<Case['history']> }) {
+  const u = h.earlier_successful_logins_of_user
+  const ip = h.earlier_events_from_ip
+  return (
+    <section className="card">
+      <h2>What CyberTrace already knew {h.watching_since && <span className="muted small">watching since {formatTime(h.watching_since)}</span>}</h2>
+      <ul className="plain">
+        {u && <li><strong>{u.user}</strong>: {u.total} earlier successful logins{u.total > 0 && <> ({Object.entries(u.from).map(([k, n]) => `${k}: ${n}`).join(', ')})</>}</li>}
+        {ip && <li><code>{ip.ip}</code>: {ip.total} earlier events</li>}
+        {h.earlier_cases?.map(e => (
+          <li key={e.case_id}><a href={`#/cases/${e.case_id}`}>{e.case_id}</a> on {e.date} ({e.in_common.join(', ')}): {e.rule}.
+            Reviewer: {e.human_decision.replaceAll('_', ' ')}, &ldquo;{e.human_reason}&rdquo;</li>
+        ))}
+      </ul>
+    </section>
+  )
 }
 
 export function CaseDetail({ id, back }: { id: string; back: () => void }) {
@@ -59,6 +78,7 @@ export function CaseDetail({ id, back }: { id: string; back: () => void }) {
   if (error && !c) return <p className="alert bad">{error}</p>
   if (!c) return <p className="muted">Loading case...</p>
   const r = c.agent_result
+  const origin = c.origin ?? 'practice'
   const verdicts = Object.fromEntries((c.agent_trace?.verdicts ?? []).map(v => [v.claim_id, v]))
 
   return (
@@ -69,6 +89,7 @@ export function CaseDetail({ id, back }: { id: string; back: () => void }) {
         <div className="title-row">
           <h1>{c.case_id}</h1>
           <StatusBadge status={c.status} />
+          <Tag tone={origin === 'real' ? 'info' : 'neutral'}>{ORIGIN_LABEL[origin]}</Tag>
           {r && <SeverityBadge severity={r.severity} />}
         </div>
         <p><strong>{c.alert.rule_name}</strong> &middot; {c.alert.description}</p>
@@ -158,6 +179,8 @@ export function CaseDetail({ id, back }: { id: string; back: () => void }) {
             <h2>Evidence check {c.evidence_check && <Tag tone={c.evidence_check.valid ? 'good' : 'bad'}>{c.evidence_check.valid ? 'passed' : 'failed'}</Tag>}</h2>
             <p className="muted">Plain code checked that every cited ID exists, timeline times match the logs, each claim only names IPs, users and hosts found in the records it cites, observations state no conclusions, failed lookups and missing log sources are listed as unknown, and the action target is backed by a claim.</p>
             {c.evidence_check?.problems.map(p => <p key={p} className="alert bad">{p}</p>)}
+            {!!c.code_fixes?.length && <><p>The AI's answer had mistakes that code corrected:</p>
+              <ul className="plain">{c.code_fixes.map(f => <li key={f}>{f}</li>)}</ul></>}
             {c.evidence_check?.warnings?.map(w => <p key={w} className="alert warn">Warning: {w}</p>)}
           </section>
 
@@ -264,8 +287,12 @@ export function CaseDetail({ id, back }: { id: string; back: () => void }) {
         </>
       )}
 
+      {c.history && <HistoryCard h={c.history} />}
+
       <section className="card">
         <h2>Related log events ({events.length})</h2>
+        {c.evidence_scope && <p className="muted">{c.evidence_scope.matching_events.toLocaleString()} events matched. The {c.evidence_scope.given_to_agent} most
+          relevant are listed here and were given to the AI, with exact totals: {Object.entries(c.evidence_scope.counts_by_type).map(([k, n]) => `${n.toLocaleString()} ${k.replaceAll('_', ' ')}`).join(', ')}.</p>}
         <table className="events">
           <thead><tr><th>ID</th><th>Time (UTC)</th><th>Source</th><th>Type</th><th>Outcome</th><th>User</th><th>Host</th><th>Source IP</th><th>Details</th></tr></thead>
           <tbody>

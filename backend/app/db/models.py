@@ -6,7 +6,7 @@ into their own table when the case is created, so the evidence the agent saw
 is preserved even if the log source changes later.
 """
 
-from sqlalchemy import JSON, ForeignKey, Integer, String, Text
+from sqlalchemy import JSON, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -45,3 +45,24 @@ class AuditRow(Base):
     actor: Mapped[str] = mapped_column(String(60))  # "system", "agent" or a reviewer name
     message: Mapped[str] = mapped_column(Text)
     data: Mapped[dict] = mapped_column(JSON, default=dict)
+
+
+class LiveEventRow(Base):
+    """Day 28: every event read from a real source (Wazuh, this computer), kept as it arrives.
+
+    The source's own ID (uid) makes re-reading harmless; the row number gives a stable CyberTrace event ID,
+    so evidence keeps its ID when a log file is rotated or cleared.
+    """
+
+    __tablename__ = "live_events"
+    __table_args__ = (UniqueConstraint("source", "uid"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    source: Mapped[str] = mapped_column(String(40), index=True)
+    uid: Mapped[str] = mapped_column(String(120))
+    timestamp: Mapped[str] = mapped_column(String(40), index=True)  # ISO 8601, UTC, always with microseconds
+    principal: Mapped[str | None] = mapped_column(String(200), index=True)
+    asset_id: Mapped[str | None] = mapped_column(String(200), index=True)
+    source_ip: Mapped[str | None] = mapped_column(String(60), index=True)
+    event_type: Mapped[str] = mapped_column(String(60))
+    data: Mapped[dict] = mapped_column(JSON)

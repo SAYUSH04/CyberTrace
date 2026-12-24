@@ -33,6 +33,8 @@ from app.orchestrator.llm_provider import default_llm_for_case  # noqa: E402
 from app.scenario_runner import run_scenario  # noqa: E402
 from app.scenarios import list_scenarios  # noqa: E402
 
+settings.data_mode = "demo"  # this script is about the practice scenarios
+
 AUTH = (settings.reviewer_username, settings.reviewer_password)
 # Scenarios left waiting for a reviewer, so the dashboard also has work to do.
 LEAVE_WAITING = {"a_suspicious_login", "k_phished_password"}

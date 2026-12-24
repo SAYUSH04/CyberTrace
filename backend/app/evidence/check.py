@@ -99,6 +99,19 @@ def _record_text(event: NormalisedEvent) -> str:
     return " ".join(_strings(event.model_dump(mode="json")))
 
 
+# Real account and computer names that are also everyday words. "a new user" does not name the account "user".
+EVERYDAY_WORDS = {"user", "system", "admin", "administrator", "guest", "test", "server", "host", "laptop", "desktop",
+                  "computer", "local", "service", "windows", "root", "public", "office", "home"}
+
+
+def _names(statement: str, value: str) -> bool:
+    """Does the sentence name this account or host? For an everyday word, only when written exactly like the
+    name and not as the ordinary lower-case word."""
+    if value.lower() in EVERYDAY_WORDS:
+        return value != value.lower() and re.search(rf"(?<![\w.-]){re.escape(value)}(?![\w-])", statement) is not None
+    return _mentions(statement, value)
+
+
 def _mentions(text: str, value: str) -> bool:
     return re.search(rf"(?<![\w.-]){re.escape(value)}(?![\w-]|\.\d)", text, re.IGNORECASE) is not None
 
@@ -118,7 +131,7 @@ def _check_claim(claim: Claim, by_id: dict[str, NormalisedEvent], intel_by_id: d
     for ip in sorted(set(IP_RE.findall(claim.statement))):
         if ip not in all_ips:
             problems.append(f"claim {cid} names IP {ip}, which is not in any log event or lookup")
-    named = {v for v in entity_values if _mentions(claim.statement, v)}
+    named = {v for v in entity_values if _names(claim.statement, v)}
     named |= {ip for ip in IP_RE.findall(claim.statement) if ip in all_ips}
     unsupported = sorted(v for v in named if not _mentions(cited_text, v))
     if unsupported:
@@ -149,6 +162,7 @@ def check_claims(claims: list[Claim], alert: AlertIn, events: list[NormalisedEve
     by_id = {e.event_id: e for e in events}
     intel_by_id = {t.intel_id: t for t in intel}
     entity_values = {v for e in events for v in (e.principal, e.asset_id) if v}
+    entity_values |= {e.source_ip for e in events if e.source_ip and ":" in e.source_ip}  # IPv6
     entity_values |= {v for v in (alert.user, alert.host) if v}
     all_ips = {v for v in known_values(alert, events, intel) if IP_RE.fullmatch(v)}
     out = {}
@@ -213,6 +227,7 @@ def check_evidence(result: AgentResult, alert: AlertIn, events: list[NormalisedE
     # Day 10: claim by claim
     intel_by_id = {t.intel_id: t for t in intel}
     entity_values = {v for e in events for v in (e.principal, e.asset_id) if v}
+    entity_values |= {e.source_ip for e in events if e.source_ip and ":" in e.source_ip}  # IPv6
     entity_values |= {v for v in (alert.user, alert.host) if v}
     all_ips = {v for v in known if IP_RE.fullmatch(v)}
     flagged = []
@@ -244,7 +259,8 @@ def check_evidence(result: AgentResult, alert: AlertIn, events: list[NormalisedE
     if isinstance(matched, list):
         uncited = sorted(i for i in matched if isinstance(i, str) and i in by_id and i not in cited)
         if uncited:
-            warnings.append(f"the alert matched {', '.join(uncited)}, but the report does not cite "
+            listed = ", ".join(uncited[:10]) + (f" and {len(uncited) - 10} more" if len(uncited) > 10 else "")
+            warnings.append(f"the alert matched {listed}, but the report does not cite "
                             f"{'it' if len(uncited) == 1 else 'them'}")
 
     contradicted = [c.claim_id for c in result.claims if c.contradicting_event_ids]

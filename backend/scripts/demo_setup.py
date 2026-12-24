@@ -21,6 +21,8 @@ from app.config import settings  # noqa: E402
 from app.main import create_app  # noqa: E402
 from app.scenarios import list_scenarios  # noqa: E402
 
+settings.data_mode = "demo"  # this script is about the practice scenarios
+
 
 def main() -> int:
     parser = argparse.ArgumentParser()

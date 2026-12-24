@@ -65,7 +65,7 @@ def test_evaluation_endpoint_measures_real_cases(make_client, monkeypatch):
     assert (r["analysed"], r["first_try_pass"], r["hallucination_rate"]) == (2, 1, 50.0)
     assert r["first_flagged"] == 1 and r["unsupported_claim_rate"] is not None
     assert (r["approved"], r["reviewer_agreement"], r["checks_effective"]) == (2, 100.0, 2)
-    assert set(d["cases"]["by_source"]) == {"Scenarios"}
+    assert set(d["cases"]["by_source"]) == {"Practice scenarios"}
     assert d["human_baseline"]["contain"] == 900.0 and d["times_seconds"]["analyse"]["n"] == 2
     assert d["saved"]["planted"] is None or "summary" in d["saved"]["planted"]
 

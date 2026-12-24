@@ -43,8 +43,10 @@ export function ApprovalPanel({ c, onDone }: { c: Case; onDone: (updated: Case) 
       <h2>Your decision</h2>
       <p>
         The agent proposes <strong>{ACTION_LABELS[action.action_type]}</strong>
-        {action.target && <> on <code>{action.target}</code></>}. Approving runs {c.log_source === 'lab' ? <>a <em>real</em> change on the lab server</> : <>a <em>simulated</em> action</>}{' '}
-        and then checks whether it worked. Rejecting closes the case and runs nothing.
+        {action.target && <> on <code>{action.target}</code></>}. {c.origin === 'real'
+          ? <>This is a real computer: approving shows the exact commands for its owner to run, or runs them through Wazuh if the owner opted in.</>
+          : <>Approving runs {c.origin === 'lab' ? <>a <em>real</em> change on the lab server</> : <>a <em>simulated</em> action</>} and then checks whether it worked.</>}{' '}
+        Rejecting closes the case and runs nothing.
         <em> Request more evidence</em> sends your reason to the agent as a question and gives you a new report.
         <em> Escalate</em> hands the case to a senior analyst. Neither of those runs any action.
       </p>

@@ -12,13 +12,14 @@ the measures are the ones a SOC can take on real work:
 """
 
 from ..config import settings
+from ..origin import LAB, PRACTICE, REAL, origin_of
 from ..schemas import Case
 
-GROUPS = {"lab": "Docker lab", "wazuh": "Wazuh (lab + laptops)"}
+GROUPS = {REAL: "Real computers", LAB: "Attack lab", PRACTICE: "Practice scenarios"}
 
 
 def _group(case: Case) -> str:
-    return GROUPS.get(case.log_source, "Scenarios")
+    return GROUPS[origin_of(case)]
 
 
 def _empty() -> dict:
@@ -35,7 +36,7 @@ def _add(t: dict, case: Case, audit: list[dict]) -> None:
     t["analysed"] += 1
     first_report = next((i for i, a in enumerate(audit) if a["stage"] == "report"), len(audit))
     retry = next((a for a in audit[:first_report] if a["stage"] == "evidence_check"
-                  and "asking the agent" in a["message"]), None)
+                  and "first_answer" in a["data"]), None)
     if retry is None:
         t["first_try_pass"] += 1
         first_claims = len(case.agent_result.claims) if not case.report_history else None

@@ -25,6 +25,7 @@ from ..config import settings
 from ..lab.authlog import PATTERNS
 from ..lab.docker import run
 from ..schemas import AlertIn, NormalisedEvent, Outcome, Severity
+from ..tools.net import clean_ip
 
 WAZUH_SOURCE = "wazuh"
 FIRST_ID = 30000
@@ -50,7 +51,9 @@ ALWAYS_CASE = {"user_created", "malware_detected"}
 WINDOWS_CASE_KINDS = {"user_created", "admin_group_member_added", "malware_detected"}
 CASE_CONTEXT = (*WINDOWS_CASE_KINDS, "malware_action_taken", "account_locked_out")
 ADMIN_GROUPS = {"administrators", "domain admins", "enterprise admins", "remote desktop users"}
-NO_IP = {"", "-", "::1", "127.0.0.1"}
+# Day 28: other kinds of real alerts, by Wazuh rule group (the first that matches wins)
+GROUP_EVENTS = (("sudo", "privileged_command"), ("adduser", "user_created"), ("web", "http_request"),
+                ("ids", "network_alert"), ("sysmon", "process_event"), ("rootkit", "malware_detected"))
 
 
 def read_alerts_text() -> str:
@@ -60,6 +63,41 @@ def read_alerts_text() -> str:
     if not result.ok:
         raise RuntimeError(f"could not read Wazuh alerts: {result.output.strip()}")
     return result.output
+
+
+ALERTS_PATH = "/var/ossec/logs/alerts/alerts.json"
+
+
+def read_new_alerts(tail: dict[str, tuple[str, int]]) -> tuple[str, bool]:
+    """tail: file -> (inode, bytes already read), updated here. Returns (the lines added since the last call, True if this is the whole file). Day 28: with real laptops the file
+    grows to many megabytes a day, so only its new end is read. Wazuh starts a new file every midnight."""
+    path = settings.wazuh_alerts_file or ALERTS_PATH
+    if settings.wazuh_alerts_file:
+        info = Path(path).stat()
+        inode, size = str(info.st_ino), info.st_size
+    else:
+        result = run(settings.wazuh_container, ["stat", "-c", "%i %s", path])
+        if not result.ok:
+            raise RuntimeError(f"could not read Wazuh alerts: {result.output.strip()}")
+        inode, size = result.output.split()[0], int(result.output.split()[1])
+    key = f"{settings.wazuh_container}:{path}"
+    old_inode, offset = tail.get(key, ("", 0))
+    if inode != old_inode or size < offset:
+        offset = 0
+    if size == offset:
+        return "", offset == 0
+    if settings.wazuh_alerts_file:
+        with open(path, "rb") as f:
+            f.seek(offset)
+            data = f.read()
+    else:
+        result = run(settings.wazuh_container, ["tail", "-c", f"+{offset + 1}", path], timeout=60)
+        if not result.ok:
+            raise RuntimeError(f"could not read Wazuh alerts: {result.output.strip()}")
+        data = result.output.encode("utf-8")
+    data = data[:data.rfind(b"\n") + 1]  # a half-written last line is read next time
+    tail[key] = (inode, offset + len(data))
+    return data.decode("utf-8", "replace"), offset == 0
 
 
 def parse_alerts(text: str) -> list[tuple[int, dict]]:
@@ -110,6 +148,9 @@ def _event_type(alert: dict, message: str) -> tuple[str, Outcome]:
         if "authentication_failed" in groups or "authentication_failures" in groups:
             return "pam_auth_failure", Outcome.FAILURE
         return "pam_session", Outcome.SUCCESS
+    for group, event_type in GROUP_EVENTS:
+        if group in groups:
+            return event_type, Outcome.FAILURE if "failed" in message.lower() else Outcome.UNKNOWN
     return "wazuh_alert", Outcome.UNKNOWN
 
 
@@ -125,9 +166,10 @@ def to_event(number: int, alert: dict) -> NormalisedEvent:
         account = win.get("targetUserName")
         if event_type in ("group_member_added", "admin_group_member_added"):
             member = str(win.get("memberName") or "").split(",")[0].removeprefix("CN=")
+            member = "" if member == "-" else member  # Windows writes "-" for local groups and gives only the SID
             account = member or win.get("memberSid")  # targetUserName is the group here
         principal = account or win.get("subjectUserName") or win.get("detection User")
-        source_ip = win.get("ipAddress") if win.get("ipAddress") not in NO_IP else None
+        source_ip = clean_ip(win.get("ipAddress"))
         host = alert.get("agent", {}).get("name") or system.get("computer")
         process = win.get("processName") or win.get("process Name") or None
         file_path = str(win.get("path") or "").removeprefix("file:_") or None
@@ -140,14 +182,25 @@ def to_event(number: int, alert: dict) -> NormalisedEvent:
         event_id=f"E{FIRST_ID + number}", timestamp=_timestamp(alert), source="wazuh", event_type=event_type,
         outcome=outcome, principal=principal,
         asset_id=host or alert.get("predecoder", {}).get("hostname") or alert.get("agent", {}).get("name"),
-        source_ip=source_ip, process=process, file_path=file_path,
+        source_ip=source_ip, destination=data.get("dstip") or None, process=process, file_path=file_path,
         message=f"{message} [Wazuh rule {rule['id']}, level {rule['level']}: {rule['description']}]",
         severity_original=str(rule["level"]),
         raw={"wazuh_id": alert.get("id"), "rule_id": rule["id"], "level": rule["level"], "groups": rule["groups"],
              "mitre": rule.get("mitre", {}).get("id", []), "full_log": full_log,
+             **({"url": data["url"]} if data.get("url") else {}),
+             **({"target_sid": _win(alert)[1]["targetSid"]} if _win(alert)[1].get("targetSid") else {}),
              "os": "windows" if is_windows(alert) else "linux",
              "windows_event_id": str(_win(alert)[0].get("eventID", "")) or None if is_windows(alert) else None},
         ingestion_time=datetime.now(UTC))
+
+
+def name_sids(events: list[NormalisedEvent]) -> list[NormalisedEvent]:
+    """Day 28: Windows names a new group member only by its security ID (S-1-5-...). When the same log shows that
+    account being created, use its name: an action needs a name, and so does the reader."""
+    names = {e.raw["target_sid"]: e.principal for e in events
+             if e.event_type == "user_created" and e.raw.get("target_sid") and e.principal}
+    return [e.model_copy(update={"principal": names[e.principal], "raw": {**e.raw, "member_sid": e.principal}})
+            if e.principal in names else e for e in events]
 
 
 def wazuh_events() -> list[NormalisedEvent]:

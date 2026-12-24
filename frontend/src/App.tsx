@@ -3,6 +3,7 @@ import { api } from './api'
 import { Icon } from './components/Icons'
 import { ThemeToggle } from './components/ThemeToggle'
 import { type LiveEvent, throttle, useLiveConnection, useLiveEvents } from './live'
+import { useOrigin } from './origin'
 import { CaseDetail } from './pages/CaseDetail'
 import { CaseList } from './pages/CaseList'
 import { EvaluationPage } from './pages/EvaluationPage'
@@ -56,8 +57,9 @@ export default function App() {
   }, [])
 
   // The sidebar's "waiting for review" count and the clock in the top bar.
+  const origin = useOrigin()
   const [queue, setQueue] = useState<number | null>(null)
-  const loadQueue = useCallback(() => { api.overview().then(o => setQueue(o.needs_review)).catch(() => setQueue(null)) }, [])
+  const loadQueue = useCallback(() => { api.overview(origin).then(o => setQueue(o.needs_review)).catch(() => setQueue(null)) }, [origin])
   useEffect(() => { loadQueue() }, [loadQueue])
   const reloadQueue = useMemo(() => throttle(loadQueue, 1000), [loadQueue])
   useLiveEvents(useCallback(() => reloadQueue(), [reloadQueue]))

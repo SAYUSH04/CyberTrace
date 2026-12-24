@@ -175,9 +175,9 @@ def test_problems_are_fed_back_to_the_agent_once(make_client):
     from app.llm import FakeLLM
 
     bad = canned_output()
-    _claim(bad, "C2")["statement"] = "The account user01 was compromised by a login from the same IP."
+    _claim(bad, "C2")["statement"] = "The account user01 had a login from 192.0.2.77."
     llm = FakeLLM([json.dumps(bad), json.dumps(canned_output())])
     client = make_client(lambda case: llm)
     case = client.post("/api/scenarios/a_suspicious_login/submit").json()
-    assert "states a conclusion" in llm.calls[1]["prompt"]
+    assert "names IP 192.0.2.77" in llm.calls[1]["prompt"]
     assert case["evidence_check"]["valid"] is True

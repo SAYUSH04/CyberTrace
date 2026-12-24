@@ -28,6 +28,8 @@ class AgentInput(BaseModel):
     events: list[NormalisedEvent]
     threat_intel: list[IntelResult]
     unavailable_sources: dict[str, str] = {}
+    evidence_scope: dict | None = None  # Day 28: exact totals when only part of the events is given
+    history: dict | None = None  # Day 28: what was known before the alert (background, not evidence)
     attack_techniques: list[AttackTechnique] = []  # Day 21: matched by code rules, described by MITRE
 
 
@@ -54,13 +56,25 @@ def build_prompt(data: AgentInput) -> str:
     """The user message: evidence as JSON between tags so it reads as data, not instructions."""
     events = [e.model_dump(mode="json", exclude_none=True, exclude={"schema_version", "ingestion_time"})
               for e in data.events]
+    for e in events:  # the message already says it: do not pay for the same text twice
+        for key in ("full_log", "wazuh_id", "record"):
+            e.get("raw", {}).pop(key, None)
+    alert = data.alert.model_dump(mode="json", exclude_none=True)
+    matched = alert.get("raw", {}).get("matched_events")
+    if data.evidence_scope and isinstance(matched, list):  # only IDs the agent can see and cite
+        shown = {e.event_id for e in data.events}
+        alert["raw"]["matched_events"] = [i for i in matched if i in shown]
     evidence = {
-        "alert": data.alert.model_dump(mode="json", exclude_none=True),
+        "alert": alert,
         "log_events": events,
         "threat_intel": [t.model_dump(mode="json", exclude_none=True) for t in data.threat_intel],
     }
     if data.unavailable_sources:
         evidence["log_sources_unavailable"] = data.unavailable_sources
+    if data.evidence_scope:
+        evidence["evidence_scope"] = data.evidence_scope
+    if data.history:
+        evidence["history"] = data.history
     listed = blockable_internal_ips()
     seen = [data.alert.source_ip, *(e.source_ip for e in data.events)]
     notes = [f"{ip} is an internal address that the team listed as an untrusted device (BLOCKABLE_INTERNAL_IPS): "

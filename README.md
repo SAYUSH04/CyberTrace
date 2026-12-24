@@ -23,6 +23,13 @@ enforces the approval rule, simulates the action and keeps the audit log. The fi
 correlation, verifier, reporting) are meant to reduce hallucination; they are built and tested offline, but their live
 accuracy is not measured yet. See [docs/FIVE_AGENTS.md](docs/FIVE_AGENTS.md).
 
+## Real data (Day 28)
+
+`DATA_MODE=live` (the default) works on real computers and the attack lab only: practice scenarios are off, and a
+real case never gets a canned answer. `HOST_MONITOR=auto` watches the computer CyberTrace runs on (Windows event logs,
+also from WSL, and the Linux log) with no Docker or Wazuh. Steps: [docs/REAL_DATA.md](docs/REAL_DATA.md).
+To use the practice scenarios in the dashboard or `/docs`, set `DATA_MODE=demo`.
+
 ## Folder layout
 
 | Folder | What lives there |
@@ -77,7 +84,7 @@ Run these from the `backend` folder:
 
 ```bash
 cd backend
-pytest                              # expected: 393 passed
+pytest                              # expected: 425 passed
 ruff check .                        # expected: All checks passed!
 python scripts/check_scenarios.py   # expected: OK    a_suspicious_login: 12 events, 3 post-action events
 python scripts/check_gemini.py      # expected: OK  model=... and a small JSON answer
@@ -117,7 +124,7 @@ report than the one you read. If policy would refuse the proposed action, approv
 | Method | Endpoint | What it does |
 | --- | --- | --- |
 | GET | `/api/health` | Server is up |
-| POST | `/api/alerts?scenario=a_suspicious_login` | Submit an alert: normalise, create a case, fetch related logs, run the agent (`&analyse=false` to stop before the agent) |
+| POST | `/api/alerts` | Submit a real alert; evidence comes from the saved live events (`?scenario=...` for practice, needs `DATA_MODE=demo`): normalise, create a case, fetch related logs, run the agent (`&analyse=false` to stop before the agent) |
 | POST | `/api/cases/{case_id}/analyse` | Run the agent again on a `RECEIVED` or `FAILED` case |
 | POST | `/api/cases/{case_id}/decision` | Reviewer approves, rejects, escalates or asks for more evidence on the exact proposed action (login required) |
 | GET | `/api/cases` | List cases (filter with `?status=NEEDS_REVIEW`) |
@@ -287,7 +294,7 @@ Then start the backend and dashboard and follow [docs/DEMO.md](docs/DEMO.md).
 - Never commit `.env` or any key.
 - Change schemas in `backend/app/schemas/` only through a pull request that everyone has seen: all four tracks depend on them.
 - Every new feature comes with a test.
-- Use synthetic data only; actions are simulated.
+- Watch only computers whose owner agreed. Never put real logs in the repo.
 
 ## Team
 

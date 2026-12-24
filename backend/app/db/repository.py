@@ -12,6 +12,7 @@ from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..origin import origin_of
 from ..realtime import bus
 from ..schemas import AlertIn, Case, CaseStatus, NormalisedEvent, can_transition
 from .models import AuditRow, CaseEventRow, CaseRow
@@ -50,6 +51,7 @@ def create_case(session: Session, alert: AlertIn, log_source: str) -> Case:
         case_id=new_case_id(at), status=CaseStatus.RECEIVED, alert=alert,
         log_source=log_source, created_at=at, updated_at=at,
     )
+    case = case.model_copy(update={"origin": origin_of(case)})
     _save(session, case)
     add_audit(session, case.case_id, "intake", "Alert received and case created",
               data={"alert_id": alert.alert_id, "rule_name": alert.rule_name})
@@ -68,7 +70,8 @@ def _upgrade(data: dict) -> dict:
 
 
 def _load(data: dict) -> Case:
-    return Case.model_validate(_upgrade(data))
+    case = Case.model_validate(_upgrade(data))
+    return case.model_copy(update={"origin": origin_of(case)})
 
 
 def get_case(session: Session, case_id: str) -> Case:
@@ -107,6 +110,13 @@ def update_case(session: Session, case: Case, new_status: CaseStatus | None = No
     session.commit()
     bus.publish("case", case_id=updated.case_id, status=updated.status.value)  # Day 18: live dashboard
     return updated
+
+
+def fail_interrupted(session: Session) -> None:
+    """Day 28: a case that was being analysed when the backend stopped would stay ANALYSING for ever."""
+    for case in list_cases(session, CaseStatus.ANALYSING):
+        update_case(session, case.model_copy(update={"error": "the backend was stopped during the analysis"}),
+                    CaseStatus.FAILED, message="The backend was stopped during the analysis; run the agent again")
 
 
 def store_case_events(session: Session, case_id: str, events: list[NormalisedEvent]) -> None:

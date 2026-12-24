@@ -10,6 +10,7 @@ from enum import Enum
 from pathlib import Path
 
 from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
 
 from ..scenarios import load_scenario
 from ..schemas import AlertIn, NormalisedEvent
@@ -78,30 +79,35 @@ def search_lab_logs(query: SearchQuery) -> SearchResult:
                         query=query, events=found, retrieved_at=retrieved_at)
 
 
-def search_wazuh(query: SearchQuery) -> SearchResult:
-    """Day 17: the Wazuh SIEM's alerts as log events."""
-    from ..integrations.wazuh import wazuh_events
+def search_live_events(session: Session, log_source: str, query: SearchQuery) -> SearchResult:
+    """Day 28: the real events saved from Wazuh, this computer, or (for a webhook alert) both."""
+    from ..db import live_events
+    from ..host import collect as host
+    from ..integrations.wazuh import name_sids
+    from ..origin import HOST_SOURCE, WEBHOOK_SOURCE
 
     retrieved_at = datetime.now(UTC)
+    label = "live events" if log_source == WEBHOOK_SOURCE else f"live events: {log_source}"
     try:
-        events = wazuh_events()
+        found = name_sids(live_events.search(session, None if log_source == WEBHOOK_SOURCE else log_source,
+                                             query.users, query.hosts, query.ips, query.start, query.end))
     except Exception as exc:
-        return SearchResult(status=SearchStatus.ERROR, source="wazuh", query=query,
+        return SearchResult(status=SearchStatus.ERROR, source=label, query=query,
                             error=f"{type(exc).__name__}: {exc}", retrieved_at=retrieved_at)
-    found = sorted((e for e in events if _matches(e, query)), key=lambda e: e.timestamp)
-    return SearchResult(status=SearchStatus.OK if found else SearchStatus.EMPTY, source="wazuh",
-                        query=query, events=found, retrieved_at=retrieved_at)
+    return SearchResult(status=SearchStatus.OK if found else SearchStatus.EMPTY, source=label, query=query,
+                        events=found, retrieved_at=retrieved_at,
+                        unavailable_sources=host.unavailable() if log_source == HOST_SOURCE else {})
 
 
-def search_logs(log_source: str, query: SearchQuery) -> SearchResult:
-    """The lab's real logs for "lab", Wazuh's alerts for "wazuh", otherwise the scenario's logs.json."""
-    from ..integrations.wazuh import WAZUH_SOURCE
+def search_logs(log_source: str, query: SearchQuery, session: Session) -> SearchResult:
+    """The lab's real logs, the store of real events, or a practice scenario's logs.json."""
     from ..lab import LAB_SOURCE
+    from ..origin import STORED_SOURCES
 
     if log_source == LAB_SOURCE:
         return search_lab_logs(query)
-    if log_source == WAZUH_SOURCE:
-        return search_wazuh(query)
+    if log_source in STORED_SOURCES:
+        return search_live_events(session, log_source, query)
     return search_scenario_logs(log_source, query)
 
 
