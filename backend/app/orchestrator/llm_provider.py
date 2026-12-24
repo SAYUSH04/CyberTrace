@@ -1,12 +1,21 @@
 """Chooses the LLM for a case. Tests replace this on app.state.llm_for_case."""
 
+from collections.abc import Callable
 from functools import lru_cache
 
+from ..agents.offline import OfflineFiveAgents
 from ..config import settings
 from ..lab import LAB_SOURCE
 from ..lab.analyst import lab_report
 from ..llm import FakeLLM, LLMClient, LLMError, get_llm
 from ..schemas import Case
+
+
+def offline_llm(report: Callable[[str], str]) -> LLMClient:
+    """A fake LLM for the current AGENT_MODE. report: prompt -> the single agent's answer as JSON."""
+    if settings.agent_mode == "five":
+        return OfflineFiveAgents(report)
+    return FakeLLM(lambda system, prompt: report(prompt))
 
 
 @lru_cache(maxsize=1)
@@ -18,11 +27,11 @@ def default_llm_for_case(case: Case) -> LLMClient:
     """gemini: the real model. fake: the scenario's fake_agent_output.json, every time it is asked."""
     if settings.llm_provider == "fake":
         if case.log_source in (LAB_SOURCE, "wazuh"):  # lab logs are new every time: build the answer from the evidence
-            return FakeLLM(lambda system, prompt: lab_report(prompt))
+            return offline_llm(lab_report)
         path = settings.scenarios_dir / case.log_source / "fake_agent_output.json"
         if not path.exists():
             raise LLMError(f"LLM_PROVIDER=fake, but scenario {case.log_source!r} has no fake_agent_output.json; "
                            "add one or set LLM_PROVIDER=gemini")
         canned = path.read_text(encoding="utf-8")
-        return FakeLLM(lambda system, prompt: canned)
+        return offline_llm(lambda prompt: canned)
     return _gemini()

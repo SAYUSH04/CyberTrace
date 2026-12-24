@@ -40,7 +40,7 @@ from ..tools.threat_intel import IntelResult
 NO_TARGET_ACTIONS = {ActionType.ESCALATE_TO_ANALYST, ActionType.NO_ACTION}
 
 
-def _known_values(alert: AlertIn, events: list[NormalisedEvent], intel: list[IntelResult]) -> set[str]:
+def known_values(alert: AlertIn, events: list[NormalisedEvent], intel: list[IntelResult]) -> set[str]:
     values = {v for v in (alert.user, alert.host, alert.source_ip) if v}
     for e in events:
         values.update(v for v in (e.principal, e.asset_id, e.source_ip, e.process, e.file_path) if v)
@@ -142,6 +142,47 @@ def _check_claim(claim: Claim, by_id: dict[str, NormalisedEvent], intel_by_id: d
     return problems, warnings
 
 
+def check_claims(claims: list[Claim], alert: AlertIn, events: list[NormalisedEvent],
+                 intel: list[IntelResult]) -> dict[str, list[str]]:
+    """Phase 3: the claim checks on their own, for the five-agent Verifier, which runs before any report
+    exists. Returns {claim_id: problems}; an empty list means the claim passed."""
+    by_id = {e.event_id: e for e in events}
+    intel_by_id = {t.intel_id: t for t in intel}
+    entity_values = {v for e in events for v in (e.principal, e.asset_id) if v}
+    entity_values |= {v for v in (alert.user, alert.host) if v}
+    all_ips = {v for v in known_values(alert, events, intel) if IP_RE.fullmatch(v)}
+    out = {}
+    for claim in claims:
+        problems = [f"claim {claim.claim_id} cites {i}, which does not exist in the evidence"
+                    for i in (*claim.evidence_event_ids, *claim.contradicting_event_ids)
+                    if i not in by_id and i not in intel_by_id]
+        if not claim.evidence_event_ids and claim.claim_type != ClaimType.RECOMMENDATION:
+            problems.append(f"claim {claim.claim_id} cites no record")
+        problems += _check_claim(claim, by_id, intel_by_id, entity_values, all_ips)[0]
+        out[claim.claim_id] = problems
+    return out
+
+
+def _unlisted_failures(unknowns: list[str], intel: list[IntelResult],
+                       unavailable_sources: dict[str, str] | None) -> tuple[list[IntelResult], list[str]]:
+    """Failed lookups and unavailable log sources that the unknowns do not mention."""
+    text = " ".join(unknowns)
+    lookups = [t for t in intel if t.status == IntelStatus.ERROR
+               and not (_mentions(text, t.indicator) or _mentions(text, t.intel_id))]
+    sources = [s for s in unavailable_sources or {}
+               if not (re.search(re.escape(s.replace("_log", "").replace("_", " ")), text, re.IGNORECASE)
+                       or "unavailable" in text.lower())]
+    return lookups, sources
+
+
+def missing_unknowns(unknowns: list[str], intel: list[IntelResult],
+                     unavailable_sources: dict[str, str] | None = None) -> list[str]:
+    """Phase 3: the lines that check 8 would miss, written by code because code knows what failed."""
+    lookups, sources = _unlisted_failures(unknowns, intel, unavailable_sources)
+    return ([f"Reputation of {t.indicator} is unknown: lookup {t.intel_id} failed" for t in lookups]
+            + [f"{s} unavailable: it could not be searched" for s in sources])
+
+
 def check_evidence(result: AgentResult, alert: AlertIn, events: list[NormalisedEvent],
                    intel: list[IntelResult], unavailable_sources: dict[str, str] | None = None) -> EvidenceCheck:
     by_id = {e.event_id: e for e in events}
@@ -157,7 +198,7 @@ def check_evidence(result: AgentResult, alert: AlertIn, events: list[NormalisedE
                             f"but the event happened at {event.timestamp.isoformat()}")
 
     action = result.proposed_action
-    known = _known_values(alert, events, intel)
+    known = known_values(alert, events, intel)
     if action.action_type not in NO_TARGET_ACTIONS and action.target not in known:
         problems.append(f"action target {action.target!r} does not appear in the evidence")
 
@@ -183,15 +224,10 @@ def check_evidence(result: AgentResult, alert: AlertIn, events: list[NormalisedE
             flagged.append(claim.claim_id)
 
     # 8. what failed must be listed as unknown
-    unknowns = " ".join(result.unknowns)
-    for t in intel:
-        if t.status == IntelStatus.ERROR and not (_mentions(unknowns, t.indicator) or _mentions(unknowns, t.intel_id)):
-            problems.append(f"the lookup {t.intel_id} for {t.indicator} failed, but unknowns do not say its "
-                            "reputation is unknown")
-    for source in unavailable_sources or {}:
-        words = source.replace("_log", "").replace("_", " ")
-        if not (re.search(re.escape(words), unknowns, re.IGNORECASE) or "unavailable" in unknowns.lower()):
-            problems.append(f"the {source} could not be searched, but unknowns do not mention it")
+    lookups, sources = _unlisted_failures(result.unknowns, intel, unavailable_sources)
+    problems += [f"the lookup {t.intel_id} for {t.indicator} failed, but unknowns do not say its "
+                 "reputation is unknown" for t in lookups]
+    problems += [f"the {source} could not be searched, but unknowns do not mention it" for source in sources]
 
     # 9. a target action needs a claim behind it
     if action.action_type not in NO_TARGET_ACTIONS and action.target in known:

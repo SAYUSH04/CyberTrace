@@ -54,7 +54,7 @@ def create_app(database_url: str | None = None, llm_for_case=None, monitor: bool
 
     @app.get("/api/health", tags=["health"])
     def health() -> dict:
-        return {"status": "ok", "llm_provider": settings.llm_provider, "monitor": app.state.monitor.running}
+        return {"status": "ok", "llm_provider": settings.llm_provider, "agent_mode": settings.agent_mode, "monitor": app.state.monitor.running}
 
     return app
 

@@ -81,6 +81,9 @@ def _gemini(real_call: bool) -> list[dict]:
 
 def run_checks(probe: bool = False, gemini_call: bool = False) -> list[dict]:
     results = _gemini(gemini_call)
+    five = settings.agent_mode == "five"
+    results.append(_r("Agent version", "OK", "five agents (AGENT_MODE=five), 5 to 8 LLM calls per case" if five
+                      else "single agent (AGENT_MODE=single), usually 1 LLM call per case", "AI"))
     providers = threat_intel.providers()
     real = providers - {"stub"}
     results.append(_r("THREAT_INTEL_PROVIDER", "OK" if real else "MISSING", ",".join(sorted(providers)) + (

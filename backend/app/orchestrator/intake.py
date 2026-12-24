@@ -62,7 +62,7 @@ def refresh_alert(session: Session, case: Case, alert: AlertIn) -> Case:
                             evidence_check=case.evidence_check, policy_precheck=case.policy_precheck,
                             created_at=case.report_created_at or case.updated_at,
                             replaced_because="the alert was updated with new activity before a decision")
-        update |= {"agent_result": None, "evidence_check": None, "policy_precheck": None,
+        update |= {"agent_result": None, "evidence_check": None, "agent_trace": None, "policy_precheck": None,
                    "report_history": [*case.report_history, old]}
     case = case.model_copy(update=update)
     status = None  # keep the status: analyse_case starts from RECEIVED, FAILED or NEEDS_REVIEW
