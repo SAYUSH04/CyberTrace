@@ -18,6 +18,7 @@ Day 10, claim by claim (the checks above only show that cited IDs exist, not tha
 Warnings (shown to the reviewer, do not block approval):
 - an inference or recommendation names an IP, user or host that none of its cited records contain
 - the alert's own matched events are not all cited
+- a claim calls activity "unrelated" although it shares a user or source IP with the incident
 - the agent says "high" confidence while citing evidence against its own claims
 - a log event contains text that looks like instructions to the AI (prompt injection)
 """
@@ -90,6 +91,8 @@ IP_RE = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?!\d|\.\d)")
 # Words that make a statement a conclusion, not something seen in a log.
 CONCLUSION_RE = re.compile(r"\b(compromised?|malicious|attacker|breach(ed)?|exfiltrat\w*|hacked|infected|"
                            r"intrusion|confirmed attack)\b", re.IGNORECASE)
+# "Unrelated" is a judgement too: a log shows that something happened, never that it has nothing to do with the rest.
+UNRELATED_RE = re.compile(r"\b(unrelated|unconnected|not related|nothing to do with)\b", re.IGNORECASE)
 UNKNOWN_WORDS_RE = re.compile(r"\b(unknown|fail(ed|ure)?|error|unavailable|time[ds]? ?out|could not|"
                               r"not (be )?(checked|known|determined))\b", re.IGNORECASE)
 
@@ -153,6 +156,23 @@ def _check_claim(claim: Claim, by_id: dict[str, NormalisedEvent], intel_by_id: d
             problems.append(f"claim {cid} cites {i}, a FAILED lookup for {t.indicator}, as if it had a result; "
                             "a failed lookup means the reputation is unknown")
     return problems, warnings
+
+
+def _unrelated_warnings(claims: list[Claim], by_id: dict[str, NormalisedEvent]) -> list[str]:
+    """Claims that dismiss activity as unrelated although it shares a user or source IP with the incident."""
+    def values(group: list[Claim]) -> set[str]:
+        cited = [by_id[i] for c in group for i in c.evidence_event_ids if i in by_id]
+        return {v for e in cited for v in (e.principal, e.source_ip) if v}
+
+    incident = values([c for c in claims if not UNRELATED_RE.search(c.statement)])
+    warnings = []
+    for claim in claims:
+        shared = sorted(values([claim]) & incident) if UNRELATED_RE.search(claim.statement) else []
+        if shared:
+            warnings.append(f"claim {claim.claim_id} calls activity unrelated, but {', '.join(shared)} also "
+                            f"appear{'s' if len(shared) == 1 else ''} in the records of the incident; the logs do not "
+                            "prove there is no link, so check it before deciding")
+    return warnings
 
 
 def check_claims(claims: list[Claim], alert: AlertIn, events: list[NormalisedEvent],
@@ -237,6 +257,8 @@ def check_evidence(result: AgentResult, alert: AlertIn, events: list[NormalisedE
         warnings += claim_warnings
         if claim_problems:
             flagged.append(claim.claim_id)
+
+    warnings += _unrelated_warnings(result.claims, by_id)
 
     # 8. what failed must be listed as unknown
     lookups, sources = _unlisted_failures(result.unknowns, intel, unavailable_sources)

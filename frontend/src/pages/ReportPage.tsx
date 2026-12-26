@@ -4,6 +4,19 @@ import { api } from '../api'
 import { ACTION_LABELS, formatTime } from '../format'
 import type { AuditEntry, Case, NormalisedEvent } from '../types'
 
+const SHOWN = 3 // records quoted per finding; the rest are listed by ID, so one finding never fills a page
+
+const shorten = (text: string, max = 150) =>
+  text.length <= max ? text : text.slice(0, max).replace(/\s+\S*$/, '') + '…'
+
+function Evidence({ ids, messages }: { ids: string[]; messages: Map<string, string | null | undefined> }) {
+  const rest = ids.slice(SHOWN)
+  return <>
+    {ids.slice(0, SHOWN).map(id => <div key={id}><code>{id}</code> {shorten(messages.get(id) ?? '')}</div>)}
+    {rest.length > 0 && <div className="muted">and {rest.length} more: {rest.map((id, i) => <span key={id}>{i > 0 && ', '}<code>{id}</code></span>)}</div>}
+  </>
+}
+
 export function ReportPage({ id }: { id: string }) {
   const [c, setC] = useState<Case | null>(null)
   const [events, setEvents] = useState<NormalisedEvent[]>([])
@@ -16,7 +29,8 @@ export function ReportPage({ id }: { id: string }) {
   if (error) return <div className="alert bad">{error}</div>
   if (!c) return <p className="muted">Loading…</p>
   const r = c.agent_result
-  const byId = new Map(events.map(e => [e.event_id, e]))
+  const messages = new Map(events.map(e => [e.event_id, e.message]))
+  const check = c.evidence_check
   return (
     <article className="report">
       <div className="no-print buttons">
@@ -35,11 +49,18 @@ export function ReportPage({ id }: { id: string }) {
       {r && <>
         <h2>Summary</h2><p>{r.summary}</p><p className="muted">{r.confidence_reason}</p>
         <h2>Findings and their evidence</h2>
-        <table><thead><tr><th>#</th><th>Type</th><th>Finding</th><th>Evidence</th></tr></thead><tbody>
+        <table className="findings"><thead><tr><th>#</th><th>Type</th><th>Finding</th><th>Evidence</th></tr></thead><tbody>
           {r.claims.map(cl => <tr key={cl.claim_id}><td>{cl.claim_id}</td><td>{cl.claim_type}</td><td>{cl.statement}</td>
-            <td className="small">{cl.evidence_event_ids.map(eid => <div key={eid}><code>{eid}</code> {byId.get(eid)?.message?.slice(0, 90)}</div>)}</td></tr>)}
+            <td className="small"><Evidence ids={cl.evidence_event_ids} messages={messages} />
+              {cl.contradicting_event_ids.length > 0 && <><strong>Evidence against it:</strong><Evidence ids={cl.contradicting_event_ids} messages={messages} /></>}</td></tr>)}
         </tbody></table>
-        <p className="small muted">Evidence check: {c.evidence_check?.valid ? 'every claim is backed by the cited records' : `problems: ${c.evidence_check?.problems.join('; ')}`}</p>
+        <p className="small muted">Evidence check: {check?.valid
+          ? 'passed. Code confirmed that the cited records exist and contain the names each observation uses. An inference is the AI\'s judgement, which the records support but do not prove.'
+          : `problems: ${check?.problems.join('; ') || 'the check did not run'}`}</p>
+        {!!check?.warnings?.length && <><h3>Check before relying on this report</h3>
+          <ul>{check.warnings.map(w => <li key={w}>{w}</li>)}</ul></>}
+        {!!c.code_fixes?.length && <><h3>Corrected by code</h3>
+          <ul className="small">{c.code_fixes.map(f => <li key={f}>{f}</li>)}</ul></>}
         <h2>Timeline</h2>
         <table><tbody>{r.timeline.map(t => <tr key={t.event_id + t.timestamp}><td className="nowrap">{formatTime(t.timestamp)}</td><td><code>{t.event_id}</code></td><td>{t.description}</td></tr>)}</tbody></table>
         {c.threat_intel.length > 0 && <><h2>Threat intelligence</h2>
@@ -48,7 +69,7 @@ export function ReportPage({ id }: { id: string }) {
               {t.vt_engines != null && `, ${t.vt_malicious}/${t.vt_engines} engines`}{t.abuse_confidence_score != null && `, abuse score ${t.abuse_confidence_score}`}
               {t.otx_pulses != null && `, ${t.otx_pulses} OTX reports`}{t.malware_family && `, ${t.malware_family}`}</td></tr>)}</tbody></table></>}
         {(c.attack_techniques ?? []).length > 0 && <><h2>MITRE ATT&amp;CK</h2>
-          <ul>{c.attack_techniques!.map(t => <li key={t.technique_id}><strong>{t.technique_id} {t.name}</strong> ({t.tactic})</li>)}</ul></>}
+          <ul>{c.attack_techniques!.map(t => <li key={t.technique_id}><strong>{t.technique_id} {t.name}</strong> ({t.tactic}): {t.why}</li>)}</ul></>}
         <h2>Still unknown</h2><ul>{r.unknowns.map(u => <li key={u}>{u}</li>)}</ul>
         <h2>Response</h2>
         <p><strong>Proposed:</strong> {ACTION_LABELS[r.proposed_action.action_type]} {r.proposed_action.target ?? ''}. {r.proposed_action.reason}</p>
@@ -60,7 +81,7 @@ export function ReportPage({ id }: { id: string }) {
       {c.rollback && <p><strong>Undone</strong> by {c.rollback.reviewer}: {c.rollback.reason}</p>}
       <h2>Audit trail</h2>
       <table className="small"><tbody>{audit.map((a, i) => <tr key={i}><td className="nowrap">{formatTime(a.timestamp)}</td><td>{a.stage}</td><td>{a.actor}</td><td>{a.message}</td></tr>)}</tbody></table>
-      <p className="muted small">Generated by CyberTrace on {new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC. AI findings were checked against the cited records; actions ran only after human approval.</p>
+      <p className="muted small">Generated by CyberTrace on {new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC. Code checked the AI's citations, not its judgement; actions ran only after human approval.</p>
     </article>
   )
 }
