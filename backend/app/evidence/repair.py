@@ -11,9 +11,12 @@ action is NOT corrected here: the agent must answer again. The first answer stil
 evaluation, so this never makes the hallucination numbers look better.
 """
 
+import re
+from datetime import UTC
+
 from ..schemas import AgentResult, AlertIn, ClaimType, Entities, NormalisedEvent
 from ..tools.threat_intel import IntelResult
-from .check import CONCLUSION_RE, known_values, missing_unknowns
+from .check import CONCLUSION_RE, UNRELATED_RE, known_values, missing_unknowns
 
 
 def repair_report(result: AgentResult, alert: AlertIn, events: list[NormalisedEvent], intel: list[IntelResult],
@@ -51,3 +54,41 @@ def repair_report(result: AgentResult, alert: AlertIn, events: list[NormalisedEv
     return result.model_copy(update={
         "timeline": sorted(timeline, key=lambda t: t.timestamp), "affected_entities": Entities(**entities),
         "claims": claims, "unknowns": [*result.unknowns, *added]}), fixes
+
+
+GLUED_TIME_RE = re.compile(r"(?<![\d:.])(\d{2})(\d{2}):(\d{2})(?![\d:])")  # "2011:35", meant as 20:11:35
+
+
+def tidy_report(result: AgentResult, events: list[NormalisedEvent]) -> tuple[AgentResult, list[str]]:
+    """Two wording mistakes that do not fail the evidence check, corrected on every final answer:
+    - an observation that calls activity "unrelated" is relabelled an inference: no log can show that
+    - a time with a missing colon ("2011:35") is written 20:11:35, only if an event happened at exactly that time
+    """
+    fixes: list[str] = []
+    times = {e.timestamp.astimezone(UTC).strftime("%H:%M:%S") for e in events}
+
+    def fix_time(match: re.Match) -> str:
+        time = ":".join(match.groups())
+        if time not in times:
+            return match.group(0)
+        note = f"wrote the time {match.group(0)} as {time}"
+        if note not in fixes:
+            fixes.append(note)
+        return time
+
+    def text(value: str) -> str:
+        return GLUED_TIME_RE.sub(fix_time, value)
+
+    claims = []
+    for c in result.claims:
+        kind = c.claim_type
+        if kind == ClaimType.OBSERVATION and UNRELATED_RE.search(c.statement):
+            fixes.append(f"claim {c.claim_id} says activity is unrelated, which no log can show, so it is now an inference")
+            kind = ClaimType.INFERENCE
+        claims.append(c.model_copy(update={"claim_type": kind, "statement": text(c.statement)}))
+    action = result.proposed_action
+    return result.model_copy(update={
+        "summary": text(result.summary), "confidence_reason": text(result.confidence_reason), "claims": claims,
+        "timeline": [t.model_copy(update={"description": text(t.description)}) for t in result.timeline],
+        "unknowns": [text(u) for u in result.unknowns],
+        "proposed_action": action.model_copy(update={"reason": text(action.reason)})}), fixes

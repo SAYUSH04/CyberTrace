@@ -23,7 +23,7 @@ from ..attack import map_techniques
 from ..config import settings
 from ..db import repository as repo
 from ..evidence import check_evidence
-from ..evidence.repair import repair_report
+from ..evidence.repair import repair_report, tidy_report
 from ..evidence.select import select_events
 from ..integrations.wazuh import WAZUH_SOURCE
 from ..integrations.wazuh_ar import can_run_on, execute_laptop, undo_laptop, verify_laptop
@@ -167,6 +167,8 @@ def analyse_case(session: Session, case: Case, llm_for_case: LLMForCase,
                     fixed, done, fixed_check = repair()
                     if fixed_check.valid:
                         run.result, fixes, check = fixed, done, fixed_check
+        run.result, tidied = tidy_report(run.result, events)  # wording only: never changes whether the check passed
+        fixes = [*fixes, *tidied]
     except (LLMError, AgentError) as exc:
         return _fail(session, case, f"the agent could not produce a valid answer: {exc}")
     except Exception as exc:  # found in Day 6: an unexpected error left the case stuck in ANALYSING

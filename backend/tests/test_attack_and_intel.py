@@ -65,8 +65,34 @@ def test_lab_attacks_map_to_ssh_guessing_and_hidden_miner():
                     + parse_sensor_log((data / "lab_malware_sensor.log").read_text()), key=lambda e: e.timestamp)
     alert = detect_all(events)[0]
     ids = {t.technique_id for t in map_techniques(alert, events)}
-    assert {"T1110.001", "T1078", "T1021.004", "T1036.005", "T1564.001"} <= ids
+    assert {"T1110.001", "T1078", "T1036.005", "T1564.001"} <= ids
+    assert "T1021.004" not in ids  # the attacker came from outside: initial access, not lateral movement
     assert "T1110.003" not in ids  # 10 tries on alice is guessing, not spraying
+
+
+def _ssh_events(source_ip, *outcomes):
+    from datetime import UTC, datetime, timedelta
+
+    from app.schemas import NormalisedEvent
+    t0 = datetime(2026, 12, 20, 20, 11, 35, tzinfo=UTC)
+    return [NormalisedEvent(event_id=f"E{i + 1}", timestamp=t0 + timedelta(seconds=i), source="auth_log", process="sshd",
+                            event_type="successful_login" if o == "success" else "failed_login", outcome=o,
+                            principal="alice", asset_id="lab-server-01", source_ip=source_ip)
+            for i, o in enumerate(outcomes)]
+
+
+@pytest.mark.parametrize("source_ip, outcomes, expected", [
+    ("198.51.100.20", ["success"], False),                   # Alice's ordinary login (the 20 December report)
+    ("192.168.1.20", ["success"], False),                    # ordinary login inside the network
+    ("192.168.1.20", ["success"] + ["failure"] * 5, False),  # the login came before the guessing
+    ("198.51.100.66", ["failure"] * 5 + ["success"], False),  # got in from outside: T1078
+    ("192.168.1.20", ["failure"] * 2 + ["success"], False),  # someone mistyped their password
+    ("192.168.1.66", ["failure"] * 5 + ["success"], True),   # one inside machine broke into another
+])
+def test_lateral_movement_needs_an_inside_machine_that_guessed_its_way_in(source_ip, outcomes, expected):
+    events = _ssh_events(source_ip, *outcomes)
+    techniques = map_techniques(load_scenario("a_suspicious_login").alert, events)
+    assert ("T1021.004" in {t.technique_id for t in techniques}) is expected
 
 
 # ---------- AbuseIPDB ----------

@@ -294,11 +294,17 @@ tr.flash td { animation: flash 2s ease-out; }
 .report h2 { margin: 22px 0 8px; border-bottom: 1px solid var(--line); padding-bottom: 4px; font-size: 15px; }
 .report .no-print a:not(.button-link) { color: var(--accent); }
 .report-head { display: block; background: none; color: inherit; padding: 0; position: static; height: auto; border: 0; }
-.report .facts th { width: 120px; }
+.report .facts th { width: 120px; vertical-align: top; padding: 11px 10px; border-bottom: 1px solid var(--line); }
+.report h3 { margin: 14px 0 4px; font-size: 13px; }
+.report .facts tr:last-child th { border-bottom: 0; }
+.report td:last-child, .report p, .report li { overflow-wrap: anywhere; }
+.report .findings th:nth-child(1) { width: 40px; } .report .findings th:nth-child(2) { width: 110px; } .report .findings th:nth-child(4) { width: 50%; }
+.report .findings { table-layout: fixed; }
 @media print {
   .sidebar, .topbar, .no-print, .toast { display: none !important; }
   .shell { display: block; } :root, body, main { background: #fff; padding: 0; max-width: none; } .report { border: none; box-shadow: none; padding: 0; }
   table { page-break-inside: auto; } tr { page-break-inside: avoid; }
+  .report h2, .report h3 { break-after: avoid; } .report p, .report li { orphans: 2; widows: 2; }
 }
 
 /* Day 28: real / lab / practice switch and the live events table */

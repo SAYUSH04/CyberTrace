@@ -15,6 +15,7 @@ from datetime import timedelta
 
 from ..schemas import AlertIn, NormalisedEvent
 from ..schemas.attack import AttackTechnique
+from ..tools.threat_intel import is_external_ip
 from .catalog import attack_version, technique
 
 # Fallback names (used only if data/attack/enterprise-attack.compact.json is missing); the
@@ -113,8 +114,20 @@ def _valid_accounts(alert, events):
 
 @rule("T1021.004")
 def _ssh(alert, events):
-    ids = [e.event_id for e in events if e.event_type == "successful_login" and e.process == "sshd"]
-    return (ids, "successful SSH logins") if ids else None
+    """Lateral movement = an intruder going from one machine inside the network to another. So the login must
+    come from an internal address AND follow password guessing from it. An ordinary login is not a technique,
+    and an outside IP that gets in is T1078 (initial access)."""
+    failures = Counter()
+    ids = []
+    for e in events:  # sorted by time
+        if not e.source_ip:
+            continue
+        if e.event_type == "failed_login" and e.outcome.value == "failure":
+            failures[e.source_ip] += 1
+        elif (e.event_type == "successful_login" and e.outcome.value == "success" and e.process == "sshd"
+              and failures[e.source_ip] >= 5 and not is_external_ip(e.source_ip)):
+            ids.append(e.event_id)
+    return (ids, "SSH logins from an internal machine that had been guessing passwords") if ids else None
 
 
 @rule("T1133")

@@ -11,7 +11,7 @@ from app.config import settings
 from app.db import live_events
 from app.db import repository as repo
 from app.evidence import check_evidence
-from app.evidence.repair import repair_report
+from app.evidence.repair import repair_report, tidy_report
 from app.evidence.select import select_events
 from app.host import collect, linux, windows
 from app.host.detect import detect
@@ -285,6 +285,59 @@ def test_a_corrected_answer_costs_no_second_call_but_still_counts_as_failed(make
     s = session_of(client)
     rates = evaluate_cases(repo.list_cases(s), lambda i: repo.get_audit(s, i))["all"]
     assert rates["first_try_pass"] == 0 and rates["final_pass"] == 1
+
+
+def _alice_case():
+    """The 20 December report: Alice's own login, then guessing on her account from another IP."""
+    evs = [NormalisedEvent(event_id=f"E{i}", timestamp=datetime(2026, 12, 20, 20, 11, 35, tzinfo=UTC), source="auth_log",
+                           event_type=kind, outcome=outcome, principal="alice", asset_id="lab-server-01", source_ip=ip)
+           for i, kind, outcome, ip in ((1, "successful_login", "success", "198.51.100.20"),
+                                        (2, "failed_login", "failure", "198.51.100.66"))]
+    claims = [{"claim_id": "C1", "statement": "A login for alice from 198.51.100.66 failed at 2011:35.",
+               "claim_type": "observation", "evidence_event_ids": ["E2"]},
+              {"claim_id": "C2", "statement": "An unrelated successful login for user alice occurred from 198.51.100.20.",
+               "claim_type": "observation", "evidence_event_ids": ["E1"]}]
+    report = _report(claims=claims, timeline=[], affected_entities={"users": ["alice"], "hosts": [], "ips": []},
+                     summary="Failed logins between 2011:35 and 2012:04.")
+    return AlertIn(alert_id="A", source="s", rule_name="r", description="d", timestamp=evs[0].timestamp), evs, report
+
+
+def test_calling_a_login_unrelated_is_an_inference_and_a_warning():
+    alert, evs, report = _alice_case()
+    check = check_evidence(report, alert, evs, [])
+    assert check.valid  # a warning, so the evaluation numbers do not move
+    assert [w for w in check.warnings if "C2 calls activity unrelated" in w and "alice" in w]
+    fixed, fixes = tidy_report(report, evs)
+    assert [c.claim_type.value for c in fixed.claims] == ["observation", "inference"]
+    assert any("C2" in f for f in fixes)
+
+
+def test_no_warning_when_the_other_activity_shares_nothing_with_the_incident():
+    alert, evs, report = _alice_case()
+    evs[0] = evs[0].model_copy(update={"principal": "bob"})
+    report.claims[1].statement = "An unrelated login for bob occurred from 198.51.100.20."
+    assert not [w for w in check_evidence(report, alert, evs, []).warnings if "unrelated" in w]
+
+
+def test_a_glued_time_is_corrected_only_when_an_event_happened_then():
+    _, evs, report = _alice_case()
+    fixed, _ = tidy_report(report, evs)
+    assert fixed.summary == "Failed logins between 20:11:35 and 2012:04."  # no event at 20:12:04 here: left alone
+    assert "at 20:11:35" in fixed.claims[0].statement
+
+
+def test_wording_corrections_reach_the_case_without_a_failed_check(make_client):
+    canned = json.loads((settings.scenarios_dir / "a_suspicious_login" / "fake_agent_output.json").read_text())
+    claim = next(c for c in canned["claims"] if c["claim_type"] == "observation")
+    claim["statement"] = "Unrelated activity occurred."
+    llm = FakeLLM([json.dumps(canned)])
+    client = make_client(lambda case: llm)
+    case = client.post("/api/scenarios/a_suspicious_login/submit").json()
+    assert case["evidence_check"]["valid"] and len(llm.calls) == 1
+    shown = next(c for c in case["agent_result"]["claims"] if c["claim_id"] == claim["claim_id"])
+    assert shown["claim_type"] == "inference" and any("unrelated" in f for f in case["code_fixes"])
+    audit = client.get(f"/api/cases/{case['case_id']}/audit").json()
+    assert not any("FAILED" in a["message"] for a in audit)
 
 
 # ---------- live mode ----------
